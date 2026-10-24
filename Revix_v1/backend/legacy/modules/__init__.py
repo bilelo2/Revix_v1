@@ -1,1 +1,0 @@
-"""Páginas da BG Performance."""
