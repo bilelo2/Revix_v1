@@ -9,7 +9,13 @@ export async function api<T=any>(path:string,options:RequestInit={}):Promise<T>{
  if(!response.ok){let detail='Erro na solicitação';try{const j=await response.json();detail=typeof j.detail==='string'?j.detail:JSON.stringify(j.detail)}catch{}throw new Error(detail)}
  return response.json();
 }
-export const post=(path:string,data:unknown)=>api(path,{method:'POST',body:JSON.stringify(data)});
+
+export const post = <T = any>(path: string, data: unknown): Promise<T> =>
+  api<T>(path, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+
 export const put=(path:string,data:unknown)=>api(path,{method:'PUT',body:JSON.stringify(data)});
 export const del=(path:string)=>api(path,{method:'DELETE'});
 export const brl=(amount:number=0)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(amount);
