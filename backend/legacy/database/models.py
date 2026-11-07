@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import json
+import os
 from datetime import datetime
 from sqlalchemy import create_engine, Column, Integer, String, Float, Text, DateTime
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -166,29 +167,53 @@ class SequenciaModel(Base):
     valor = Column(Integer, nullable=False)
 
 
-# Back up old databases before adding columns. Existing business records are preserved.
+# The existing application remains on SQLite until all direct-SQL modules
+# (auth, agenda, fiscal and backups) have PostgreSQL implementations.
+# PostgreSQL mode is exclusively for the explicit schema preparation script.
 from pathlib import Path
 import sqlite3
 from datetime import timezone
-_database_path = Path(DB_PATH)
-if _database_path.exists():
-    with sqlite3.connect(DB_PATH) as check:
-        columns = {r[1] for r in check.execute('PRAGMA table_info(ordens_servico)')}
-    missing = {'responsavel_id':'INTEGER', 'versao':'INTEGER NOT NULL DEFAULT 1', 'excluida':'INTEGER NOT NULL DEFAULT 0', 'cliente_cidade':"TEXT NOT NULL DEFAULT ''", 'cliente_uf':"TEXT NOT NULL DEFAULT ''", 'desconto_tipo':"TEXT NOT NULL DEFAULT 'valor'", 'desconto_valor':'REAL NOT NULL DEFAULT 0'}
-    missing = {key: value for key, value in missing.items() if key not in columns}
-    if columns and missing:
-        backups = _database_path.parent / 'backups'
-        backups.mkdir(exist_ok=True)
-        backup_path = backups / ('antes_migracao_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f') + '.db')
-        with sqlite3.connect(DB_PATH) as source, sqlite3.connect(backup_path) as destination:
-            source.backup(destination)
-        with sqlite3.connect(DB_PATH) as connection:
-            connection.execute('BEGIN IMMEDIATE')
-            current = {r[1] for r in connection.execute('PRAGMA table_info(ordens_servico)')}
-            for name, sql_type in missing.items():
-                if name not in current:
-                    connection.execute(f'ALTER TABLE ordens_servico ADD COLUMN {name} {sql_type}')
 
-engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False, "timeout": 30})
-Base.metadata.create_all(engine)
+postgres_mode = os.environ.get("REVIX_DATABASE_BACKEND") == "postgresql"
+if not postgres_mode:
+    
+    from pathlib import Path
+    import sqlite3
+    from datetime import timezone
+    _database_path = Path(DB_PATH)
+    if _database_path.exists():
+        with sqlite3.connect(DB_PATH) as check:
+            columns = {r[1] for r in check.execute('PRAGMA table_info(ordens_servico)')}
+        missing = {'responsavel_id':'INTEGER', 'versao':'INTEGER NOT NULL DEFAULT 1', 'excluida':'INTEGER NOT NULL DEFAULT 0', 'cliente_cidade':"TEXT NOT NULL DEFAULT ''", 'cliente_uf':"TEXT NOT NULL DEFAULT ''", 'desconto_tipo':"TEXT NOT NULL DEFAULT 'valor'", 'desconto_valor':'REAL NOT NULL DEFAULT 0'}
+        missing = {key: value for key, value in missing.items() if key not in columns}
+        if columns and missing:
+            backups = _database_path.parent / 'backups'
+            backups.mkdir(exist_ok=True)
+            backup_path = backups / ('antes_migracao_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f') + '.db')
+            with sqlite3.connect(DB_PATH) as source, sqlite3.connect(backup_path) as destination:
+                source.backup(destination)
+            with sqlite3.connect(DB_PATH) as connection:
+                connection.execute('BEGIN IMMEDIATE')
+                current = {r[1] for r in connection.execute('PRAGMA table_info(ordens_servico)')}
+                for name, sql_type in missing.items():
+                    if name not in current:
+                        connection.execute(f'ALTER TABLE ordens_servico ADD COLUMN {name} {sql_type}')
+
+if postgres_mode:
+    from sqlalchemy.engine import make_url
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("DATABASE_URL is required in PostgreSQL preparation mode")
+    parsed_url = make_url(url)
+    if parsed_url.get_backend_name() != "postgresql":
+        raise RuntimeError("DATABASE_URL must point to PostgreSQL")
+    engine = create_engine(
+        parsed_url.set(drivername="postgresql+psycopg"),
+        pool_pre_ping=True,
+        connect_args={"sslmode": "require", "options": "-c search_path=revix,public"},
+    )
+else:
+    engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False, "timeout": 30})
+    Base.metadata.create_all(engine)
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
