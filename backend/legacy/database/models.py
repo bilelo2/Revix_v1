@@ -176,10 +176,6 @@ from datetime import timezone
 
 postgres_mode = os.environ.get("REVIX_DATABASE_BACKEND") == "postgresql"
 if not postgres_mode:
-    
-    from pathlib import Path
-    import sqlite3
-    from datetime import timezone
     _database_path = Path(DB_PATH)
     if _database_path.exists():
         with sqlite3.connect(DB_PATH) as check:
