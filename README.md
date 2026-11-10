@@ -1,4 +1,4 @@
-# BG Performance — React + TypeScript + FastAPI
+# Revix — React + TypeScript + FastAPI
 
 Conversão inicial funcional do aplicativo Streamlit para arquitetura cliente/servidor.
 
