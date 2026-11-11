@@ -78,6 +78,10 @@ def db_connection(sqlite_path=None):
     else:
         if sqlite_path is None:
             raise RuntimeError("Missing SQLite database path")
-        with sqlite3.connect(sqlite_path, timeout=20) as db:
-            db.row_factory = sqlite3.Row
-            yield db
+        db = sqlite3.connect(sqlite_path, timeout=20)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
