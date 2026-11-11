@@ -11,6 +11,7 @@ import smtplib
 from email.message import EmailMessage
 from contextlib import contextmanager
 from pathlib import Path
+from pg_compat import db_connection, is_postgres
 
 ROLES = {
     'administrador': {'inicio', 'os_modulo', 'financeiro', 'usuarios'},
@@ -86,6 +87,9 @@ def username_key(value):
 class Store:
     def __init__(self, path):
         self.path = str(path)
+        if is_postgres():
+            # All tables are managed by init_postgres.py; never run SQLite DDL here.
+            return
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript('''
@@ -113,14 +117,10 @@ class Store:
 
     @contextmanager
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with db_connection(self.path) as db:
+            if not is_postgres():
+                db.execute('PRAGMA foreign_keys=ON')
+            yield db
 
     def _audit(self, db, actor, action, target=None, detail=None):
         db.execute('INSERT INTO audit(at,actor,action,target,detail) VALUES (?,?,?,?,?)',
@@ -218,7 +218,7 @@ class Store:
             try:
                 uid = db.execute('INSERT INTO users(username,name,password,role,email) VALUES (?,?,?,?,?)',
                                  (username, name.strip(), hashed, role, email)).lastrowid
-            except sqlite3.IntegrityError:
+            except (sqlite3.IntegrityError, __import__('psycopg').errors.UniqueViolation):
                 raise ValueError('Esse login já está cadastrado.') from None
             self._audit(db, actor['id'], 'usuario_criado', uid, {'role': role})
 
@@ -273,6 +273,12 @@ class Store:
         return {'key': key, 'expires_in_minutes': 30}
 
     def _recovery_secret(self):
+        if is_postgres():
+            # Stable across deployments and replicas; configure this in Railway Variables.
+            secret = os.environ.get('BG_RECOVERY_SECRET', '')
+            if len(secret) < 32:
+                raise RuntimeError('BG_RECOVERY_SECRET is required (minimum 32 characters)')
+            return secret.encode('utf-8')
         secret_file = Path(self.path).with_name('.bg_recovery_secret')
         if not secret_file.exists():
             try:
