@@ -2,6 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+import os
 from sqlalchemy import text
 from database.models import (SessionLocal, OrdemServicoModel, LivroCaixaModel,
                              RecebimentoModel, EventoModel, SequenciaModel)
@@ -124,7 +125,7 @@ def proximo_numero_os(token=None):
 def salvar_ou_atualizar_os(dados, token=None):
     user = authorize('os.write', token)
     with SessionLocal() as db:
-        db.execute(text('BEGIN IMMEDIATE'))
+        db.execute(text('SELECT pg_advisory_xact_lock(529101)' if os.getenv('REVIX_DATABASE_BACKEND') == 'postgresql' else 'BEGIN IMMEDIATE'))
         existing = bool(dados.get('numero'))
         obj = _load(db, dados['numero'], user) if existing else OrdemServicoModel(numero=_next(db), versao=1, excluida=0)
         if existing and dados.get('versao') != obj.versao:
