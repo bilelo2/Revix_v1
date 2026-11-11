@@ -5,19 +5,19 @@ import re
 import sqlite3
 from contextlib import contextmanager
 from config import DB_PATH
+from legacy.pg_compat import db_connection, is_postgres
 
 @contextmanager
 def database():
-    db = sqlite3.connect(DB_PATH, timeout=15)
-    db.row_factory = sqlite3.Row
-    try:
-        db.execute("""CREATE TABLE IF NOT EXISTS nfse_prestador_config (
-            id INTEGER PRIMARY KEY CHECK(id=1), cnpj TEXT NOT NULL DEFAULT '',
-            inscricao_municipal TEXT NOT NULL DEFAULT '', codigo_servico TEXT NOT NULL DEFAULT '140101')""")
-        db.execute("""CREATE TABLE IF NOT EXISTS nfse_documento_os (
-            numero_os TEXT PRIMARY KEY, documento TEXT NOT NULL DEFAULT '')""")
-        with db: yield db
-    finally: db.close()
+    with db_connection(DB_PATH) as db:
+        if not is_postgres():
+            db.execute("""CREATE TABLE IF NOT EXISTS nfse_prestador_config (
+                id INTEGER PRIMARY KEY CHECK(id=1), cnpj TEXT NOT NULL DEFAULT '',
+                inscricao_municipal TEXT NOT NULL DEFAULT '', codigo_servico TEXT NOT NULL DEFAULT '140101')""")
+            db.execute("""CREATE TABLE IF NOT EXISTS nfse_documento_os (
+                numero_os TEXT PRIMARY KEY, documento TEXT NOT NULL DEFAULT '')""")
+        yield db
+
 
 def digits(value):
     return re.sub(r'\D','', str(value or ''))
