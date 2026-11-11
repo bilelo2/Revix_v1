@@ -216,11 +216,15 @@ def reset_user_password(uid:int,body:ResetPassword,t=Depends(token)):
 @app.get('/api/admin/backups')
 def backups(t=Depends(token)):
     require('backup', t)
+    if os.getenv('REVIX_DATABASE_BACKEND') == 'postgresql':
+        raise HTTPException(503, 'Backup PostgreSQL ainda não configurado.')
     return list_backups()
 
 @app.post('/api/admin/backups')
 def backup_create(t=Depends(token)):
     require('backup', t)
+    if os.getenv('REVIX_DATABASE_BACKEND') == 'postgresql':
+        raise HTTPException(503, 'Backup PostgreSQL ainda não configurado.')
     try:
         return {'arquivos': backup_now()}
     except (OSError, RuntimeError) as exc:
