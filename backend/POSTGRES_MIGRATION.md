@@ -1,3 +1,25 @@
+# PostgreSQL integration status (staging only)
+
+A PostgreSQL compatibility layer was added to `legacy/pg_compat.py`. Authentication, agenda, fiscal records and SQLAlchemy OS/finance are now routed to PostgreSQL when `REVIX_DATABASE_BACKEND=postgresql`. Existing SQLite is still the default.
+
+**Not production-ready:** this branch has not passed end-to-end tests, PostgreSQL backups are not configured, local OS photos are not durable, and the app's recovery secret must be configured on Railway.
+
+### Staging checklist
+
+1. Use an isolated Railway **staging** service with this branch. Never enable `REVIX_DATABASE_BACKEND` on the production service yet.
+2. Configure `DATABASE_URL` (Session pooler URI), `REVIX_DATABASE_BACKEND=postgresql`, and a stable random `BG_RECOVERY_SECRET` (at least 32 characters) as **private backend secrets**, never in Vercel.
+3. Confirm the intended Supabase DB already has 12 tables in the `revix` schema. Do **not** re-run `init_postgres.py`.
+4. Run `/app/.venv/bin/python smoke_pg.py` in staging; this is read-only.
+5. Verify `/api/health`, initial administrator setup, login, logout, access permissions, password reset/recovery, OS creation/edition/discount, finance, agenda and fiscal settings, plus persistence after restart. Use only fictional sample data. Do not expose staging setup publicly during tests.
+6. Configure PostgreSQL backups/restore tests and durable attachment storage before production use.
+7. Keep the pull request in draft until tests pass. The app currently returns HTTP 503 for legacy backup endpoints in PostgreSQL mode instead of pretending to create a valid backup.
+
+### Notes
+- The adapter targets the SQL used in this repository; it is not a generic SQLite-to-Postgres emulator.
+- Staging runs real SQL writes after first admin setup, unlike the read-only smoke test.
+- Supabase Auth users are **not** the same as Revix `revix.users`; do not manually create Supabase Auth users.
+
+---
 # Revix – PostgreSQL fresh start (PREPARATION ONLY)
 
 This branch prepares an isolated PostgreSQL schema on the already configured Supabase database. **It is not ready to replace the SQLite-backed API.**
