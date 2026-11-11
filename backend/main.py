@@ -6,7 +6,8 @@ from typing import Any
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE / 'legacy'))
-from fastapi import FastAPI, Header, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from config import AUTH_DB_PATH
@@ -36,10 +37,12 @@ async def permission_error_handler(request, exc):
     from fastapi.responses import JSONResponse
     return JSONResponse(status_code=403, content={'detail':str(exc)})
 
-def token(authorization: str|None = Header(default=None)):
-    if not authorization or not authorization.startswith('Bearer '):
-        raise HTTPException(status_code=401,detail='Entre no sistema.')
-    return authorization[7:]
+bearer_auth = HTTPBearer(auto_error=False, scheme_name='RevixBearer')
+
+def token(credentials: HTTPAuthorizationCredentials | None = Depends(bearer_auth)):
+    if credentials is None or credentials.scheme.lower() != 'bearer' or not credentials.credentials:
+        raise HTTPException(status_code=401, detail='Entre no sistema.', headers={'WWW-Authenticate': 'Bearer'})
+    return credentials.credentials
 def user(t: str=Depends(token)):
     try:return store.identity(t)
     except PermissionError as ex:raise HTTPException(status_code=401,detail=str(ex)) from ex
@@ -216,11 +219,15 @@ def reset_user_password(uid:int,body:ResetPassword,t=Depends(token)):
 @app.get('/api/admin/backups')
 def backups(t=Depends(token)):
     require('backup', t)
+    if os.getenv('REVIX_DATABASE_BACKEND') == 'postgresql':
+        raise HTTPException(503, 'Backup PostgreSQL ainda não configurado.')
     return list_backups()
 
 @app.post('/api/admin/backups')
 def backup_create(t=Depends(token)):
     require('backup', t)
+    if os.getenv('REVIX_DATABASE_BACKEND') == 'postgresql':
+        raise HTTPException(503, 'Backup PostgreSQL ainda não configurado.')
     try:
         return {'arquivos': backup_now()}
     except (OSError, RuntimeError) as exc:

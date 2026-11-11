@@ -3,16 +3,16 @@ import sqlite3
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from config import DB_PATH
+from legacy.pg_compat import db_connection, is_postgres
 
 
 def connect():
-    db = sqlite3.connect(DB_PATH, timeout=20)
-    db.row_factory = sqlite3.Row
-    db.execute('PRAGMA busy_timeout=20000')
-    return db
+    return db_connection(DB_PATH)
 
 
 def initialize():
+    if is_postgres():
+        return  # Tables created once by init_postgres.py
     with connect() as db:
         db.execute('''CREATE TABLE IF NOT EXISTS agenda_contas (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
