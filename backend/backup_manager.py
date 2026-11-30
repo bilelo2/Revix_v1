@@ -13,9 +13,11 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import AUTH_DB_PATH, DB_PATH, IMG_DIR
+from config import AUTH_DB_PATH, DATA_DIR, DB_PATH, IMG_DIR
 
-DEFAULT_DIR = Path(DB_PATH).resolve().parents[2] / 'bg-backups-seguros'
+# Usa DATA_DIR diretamente: um BG_DATA_DIR raso (ex.: /data/oficina.db) não tem
+# parents[2]. Mantém os backups dentro do diretório de dados, como as migrações.
+DEFAULT_DIR = (DATA_DIR / 'bg-backups-seguros').resolve()
 BACKUP_DIR = Path(os.environ.get('BG_BACKUP_DIR', str(DEFAULT_DIR))).expanduser().resolve()
 SOURCES = {'acessos': Path(AUTH_DB_PATH), 'oficina': Path(DB_PATH)}
 
