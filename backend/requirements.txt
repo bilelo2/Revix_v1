@@ -3,9 +3,12 @@ uvicorn[standard]>=0.30,<1
 sqlalchemy>=2,<3
 pydantic>=2,<3
 python-multipart>=0.0.9,<1
+Pillow>=10,<15
 reportlab>=4,<5
+qrcode[pil]>=8,<9
 
 cryptography>=43,<48
+keyring>=24,<26
 lxml>=5,<7
 signxml>=4,<5
 psycopg[binary]>=3.2,<4

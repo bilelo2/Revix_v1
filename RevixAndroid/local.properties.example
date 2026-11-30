@@ -1,0 +1,4 @@
+## Copie para local.properties e ajuste ao seu SDK (NUNCA versionar).
+## No Windows use barras duplas ou barras normais escapadas:
+## sdk.dir=C\\:\\Users\\User\\AppData\\Local\\Android\\Sdk
+sdk.dir=<CAMINHO_ABSOLUTO_DO_ANDROID_SDK>

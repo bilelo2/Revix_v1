@@ -80,6 +80,14 @@ Para criar um sistema do zero, deixe o diretório vazio, inicie o serviço e cad
 
 Criação, troca e redefinição de senhas: **mínimo 4 e máximo 256 caracteres**. Senhas antigas continuam válidas. Recomenda-se preferir senhas longas e únicas, especialmente para administrador.
 
+## Certificado A1 (configuração local)
+
+- `backend/nfse_local.json` é um arquivo **local e ignorado pelo Git** (regra `/backend/nfse_local.json` no `.gitignore`). Ele deve conter **apenas `cert_path`**. O modelo versionado é `backend/nfse_local.EXEMPLO.json` — não coloque senha nele nem em nenhum outro arquivo versionado;
+- A senha do certificado é lida do **keyring do sistema operacional** (serviço `bg-performance-nfse`, usuário `certificado-a1`) ou da variável de ambiente `BG_NFSE_CERT_PASSWORD`, que **sobrepõe** o keyring. Para gravar a senha no keyring, rode `python configurar_certificado.py` na pasta `backend`. `BG_NFSE_CERT_PATH` sobrepõe o `cert_path` do JSON;
+- Configurações legadas que contenham `cert_password` no JSON **falham com erro claro**: o valor antigo não é usado. Reconfigure com `python configurar_certificado.py`. A rota `certificate-status` nunca devolve a senha;
+- **Reconfiguração local pendente:** o `backend/nfse_local.json` desta máquina ainda contém a chave legada `cert_password`. Ele não foi alterado nem lido nesta correção, e a nova senha depende do usuário. Até a reconfiguração ser feita, o backend (inclusive `certificate-status`) e a assinatura offline falharão com erro claro, sem usar o valor antigo;
+- **Pendente de segurança:** uma senha de certificado já esteve versionada em commits antigos. Remover o arquivo do Git não apaga o histórico, portanto é obrigatório **rotacionar (trocar) a senha do certificado A1** com o fornecedor/responsável antes de usar o certificado em produção. Não reescrever o histórico do repositório.
+
 ## Atualização de cadastro e OS — 19/10/2026
 - Telefone com máscara brasileira `(DD) 99999-9999` e CEP `99999-999`;
 - Autopreenchimento da rua, bairro, cidade e UF via ViaCEP (conexão à internet necessária). Número permanece manual;
@@ -95,3 +103,9 @@ Respostas são armazenadas em cache no backend por até 24 horas. Na janela da O
 use **Tentar carregar marcas novamente** se a consulta falhar. A API FastAPI deve
 ter conexão com a internet para carregar uma lista ainda não armazenada em cache.
 Caso ambas as fontes estejam indisponíveis, os campos manuais continuam disponíveis.
+
+### Portal do cliente via QR — exigências operacionais (Fase 4)
+- **`BG_PORTAL_PUBLIC_URL` é obrigatório** para criar links/adesivos: defina a origem HTTPS pública (ex.: `https://oficina.example.com`). A origem do QR **nunca** é inferida do header `Host`; sem a variável, a criação falha com erro claro. Para desenvolvimento local é possível usar `BG_PORTAL_DEV_ALLOW_HOST=1` **junto** de `BG_PORTAL_ALLOWED_HOSTS=localhost,127.0.0.1` — não use essa combinação em produção.
+- O token viaja na URL `/v/<token>`. O backend instala um filtro em `uvicorn.access` que troca o token por `hash:<prefixo SHA-256>` antes do log. **Proxy/load balancer/WAF também precisam desativar ou redacionar o access log de `/v/*`** — o filtro do Python não cobre logs escritos pelo proxy. Nunca habilite `access_log` cru do uvicorn sem esse filtro.
+- Rate limit do portal é compartilhado via SQLite (`portal_rate_limits`), com `BEGIN IMMEDIATE`; todos os workers apontando para o mesmo `BG_DATA_DIR` compartilham os limites (30/token/min e 120/IP/min).
+- Consulte `docs/T4_FASE4_NOTAS.md` para o contrato completo e os resultados dos testes.
