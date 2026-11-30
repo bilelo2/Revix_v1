@@ -12,6 +12,7 @@ A Vercel publica o React, mas o proxy do Vite em `vite.config.ts` funciona **som
 - Adicione `VITE_API_BASE_URL` com a origem HTTPS pública da Railway, **sem** `/api` no final; exemplo: `https://seu-servico.up.railway.app`.
 - Aplique à opção Production (e Preview, se necessário) e faça um novo Deploy. Variáveis `VITE_*` são públicas no bundle; **nunca coloque senhas, tokens ou URLs de PostgreSQL**.
 - Em Project Settings, Root Directory deve ser `frontend`. Build: `npm run build`, Output: `dist`.
+- Se configurar cache de npm nas variáveis de ambiente, use `NPM_CONFIG_CACHE` (ex.: `/tmp/npm-cache`). `NPM_CONFIG_CACHE_DIR` não é reconhecida pelo npm: remova-a do painel da Vercel caso esteja definida.
 
 ## 3. Verificações
 1. Abra `https://SEU-SERVICO.up.railway.app/api/health`; resposta deve ser JSON.
