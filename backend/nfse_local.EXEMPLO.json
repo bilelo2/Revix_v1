@@ -1,4 +1,4 @@
 {
   "cert_path": "C:\\Users\\User\\Desktop\\BG ERP\\certs\\seu-certificado.pfx",
-  "cert_password": "SUBSTITUA_PELA_SENHA_LOCALMENTE"
+  "_orientacao": "A senha NUNCA vai neste arquivo: use BG_NFSE_CERT_PASSWORD (sobrepõe o keyring) ou o keyring do sistema via 'python configurar_certificado.py'. A chave legada cert_password faz a configuração falhar."
 }

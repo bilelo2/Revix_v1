@@ -179,3 +179,7 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# Certificado A1: configuração local (somente cert_path; nunca a senha).
+# O modelo versionado é backend/nfse_local.EXEMPLO.json.
+/backend/nfse_local.json

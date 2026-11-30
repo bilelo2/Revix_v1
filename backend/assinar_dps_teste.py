@@ -12,9 +12,15 @@ def main():
     parser.add_argument('--xsd', required=True, help='Arquivo XSD oficial, com dependências locais')
     parser.add_argument('--saida', required=True, help='Pasta de saída, fora de frontend/public')
     args = parser.parse_args()
-    cfg = configuracao()
+    try:
+        cfg = configuracao()
+    except ValueError as exc:
+        # Configuração legada (cert_password) falha com mensagem clara, sem traceback.
+        raise SystemExit(str(exc)) from exc
     if not cfg['path']:
         raise SystemExit('Configure o A1 pelo Patch 09 primeiro.')
+    # Helper offline: se não houver senha no env/keyring, pede interativamente.
+    # Mantido para uso manual; a senha nunca é gravada em arquivo.
     password = cfg['password'] or getpass('Senha A1: ')
     result = prepare_signed_dps(Path(args.xml).read_text(encoding='utf-8'),args.xsd,cfg['path'],password)
     output = Path(args.saida).expanduser().resolve()

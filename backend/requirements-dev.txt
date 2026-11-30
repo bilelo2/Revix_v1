@@ -1,0 +1,4 @@
+# Dependências somente para rodar os testes (instalar junto com requirements.txt):
+#   pip install -r requirements.txt -r requirements-dev.txt
+# O TestClient do Starlette instalado exige httpx2 (não faz parte do runtime da API).
+httpx2>=2,<3

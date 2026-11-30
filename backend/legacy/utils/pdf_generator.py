@@ -12,18 +12,23 @@ from config import OFICINA_NOME, OFICINA_ENDERECO, OFICINA_TELEFONE, LOGO_PATH, 
 from utils.formatters import moeda, para_float
 
 FONT_DIR = Path(__file__).resolve().parents[1]/'assets'/'fonts'
-pdfmetrics.registerFont(TTFont('BGRegular', str(FONT_DIR/'DejaVuSans.ttf')))
-pdfmetrics.registerFont(TTFont('BGBold', str(FONT_DIR/'DejaVuSans-Bold.ttf')))
+# Instalações sem os arquivos TTF embutidos usam as fontes padrão do ReportLab.
+if (FONT_DIR/'DejaVuSans.ttf').exists() and (FONT_DIR/'DejaVuSans-Bold.ttf').exists():
+    pdfmetrics.registerFont(TTFont('BGRegular', str(FONT_DIR/'DejaVuSans.ttf')))
+    pdfmetrics.registerFont(TTFont('BGBold', str(FONT_DIR/'DejaVuSans-Bold.ttf')))
+    FONT_REGULAR, FONT_BOLD = 'BGRegular', 'BGBold'
+else:
+    FONT_REGULAR, FONT_BOLD = 'Helvetica', 'Helvetica-Bold'
 WIDTH = A4[0] - 72
 DARK = colors.HexColor('#172331')
 RED = colors.HexColor('#B91C1C')
 STYLES = getSampleStyleSheet()
-STYLES['Heading1'].fontName = 'BGBold'
-STYLES['Heading2'].fontName = 'BGBold'
-STYLES.add(ParagraphStyle(name='BGBody', fontName='BGRegular', fontSize=9, leading=13, spaceAfter=5))
-STYLES.add(ParagraphStyle(name='BGSmall', fontName='BGRegular', fontSize=8, leading=11))
-STYLES.add(ParagraphStyle(name='BGSection', fontName='BGBold', fontSize=10, leading=14, textColor=RED, spaceBefore=10, spaceAfter=6))
-STYLES.add(ParagraphStyle(name='BGHead', fontName='BGBold', fontSize=9, leading=12, textColor=colors.white))
+STYLES['Heading1'].fontName = FONT_BOLD
+STYLES['Heading2'].fontName = FONT_BOLD
+STYLES.add(ParagraphStyle(name='BGBody', fontName=FONT_REGULAR, fontSize=9, leading=13, spaceAfter=5))
+STYLES.add(ParagraphStyle(name='BGSmall', fontName=FONT_REGULAR, fontSize=8, leading=11))
+STYLES.add(ParagraphStyle(name='BGSection', fontName=FONT_BOLD, fontSize=10, leading=14, textColor=RED, spaceBefore=10, spaceAfter=6))
+STYLES.add(ParagraphStyle(name='BGHead', fontName=FONT_BOLD, fontSize=9, leading=12, textColor=colors.white))
 
 
 def p(value, style='BGBody'):
@@ -55,7 +60,7 @@ def finish(story):
     output = BytesIO()
     def footer(canvas, doc):
         canvas.saveState()
-        canvas.setFont('BGRegular',7)
+        canvas.setFont(FONT_REGULAR,7)
         canvas.setFillColor(colors.HexColor('#666666'))
         canvas.drawString(36,22,f'BG Performance | Gerado em {datetime.now():%d/%m/%Y %H:%M}')
         canvas.drawRightString(A4[0]-36,22,f'Página {doc.page}')

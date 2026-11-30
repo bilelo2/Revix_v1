@@ -1,50 +1,42 @@
-"""Backups locais consistentes de cada SQLite; restaurar com o servidor desligado."""
-from pathlib import Path
-from datetime import datetime, timezone
+# -*- coding: utf-8 -*-
+"""Exportações locais por oficina (Fase 2/T4).
+
+Não existe mais backup global neste módulo: operações que incluem todas as
+oficinas pertencem a ``backend/backup_manager.py`` e exigem administrador da
+plataforma. Aqui toda função exige ``tenant_id`` e token da requisição.
+"""
 import json
-import sqlite3
-import tempfile
-import zipfile
-from config import DATA_DIR, DB_PATH, AUTH_DB_PATH, IMG_DIR
+from datetime import datetime, timezone
+
 from security.access import authorize
+from backup_manager import BACKUP_DIR, backup_tenant, save_tenant_backup
 
 
-def create_backup(token=None):
-    authorize('backup', token)
-    target_dir=Path(DATA_DIR)/'backups'
-    target_dir.mkdir(exist_ok=True)
-    now=datetime.now(timezone.utc)
-    output=target_dir/f"BG_Backup_{now:%Y%m%dT%H%M%S%f}.zip"
-    temporary=output.with_suffix('.tmp')
-    with tempfile.TemporaryDirectory() as directory:
-        staged=[]
-        for source in [Path(DB_PATH),Path(AUTH_DB_PATH)]:
-            if source.exists():
-                destination=Path(directory)/source.name
-                with sqlite3.connect(source) as src, sqlite3.connect(destination) as dst:
-                    src.backup(dst)
-                    if dst.execute('PRAGMA integrity_check').fetchone()[0]!='ok':
-                        raise ValueError('Não foi possível validar o backup do banco.')
-                staged.append(destination)
-        with zipfile.ZipFile(temporary,'w',zipfile.ZIP_DEFLATED) as archive:
-            for file in staged:
-                archive.write(file,file.name)
-            for file in Path(IMG_DIR).glob('*'):
-                if file.is_file() and not file.is_symlink():
-                    archive.write(file,'imagens_os/'+file.name)
-            archive.writestr('manifest.json',json.dumps({'created_utc':now.isoformat(),'format':1}))
-        with zipfile.ZipFile(temporary) as archive:
-            if archive.testzip():
-                raise ValueError('O arquivo de backup falhou na verificação.')
-        temporary.replace(output)
+def _destino():
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    return BACKUP_DIR
+
+
+def create_backup(tenant_id, token):
+    """Grava exportação JSON contendo apenas as linhas deste tenant."""
+    authorize('backup', token, tenant_id)
+    conteudo = backup_tenant(tenant_id)
+    output = save_tenant_backup(tenant_id, conteudo)
+    with output.open(encoding='utf-8') as arquivo:
+        verificado = json.load(arquivo)
+    if verificado.get('tenant_id') != conteudo['tenant_id']:
+        raise ValueError('A exportação falhou na verificação.')
     return output
 
 
-def ensure_daily_backup(token=None):
-    """Creates at most one daily automatic backup when an administrator accesses the app."""
-    authorize('backup', token)
-    day=datetime.now(timezone.utc).strftime('%Y%m%d')
-    existing=list((Path(DATA_DIR)/'backups').glob(f'BG_Backup_{day}T*.zip'))
-    if not existing:
-        return create_backup(token)
-    return None
+def ensure_daily_backup(tenant_id, token):
+    """No máximo uma exportação por dia para esta oficina."""
+    authorize('backup', token, tenant_id)
+    dia = datetime.now(timezone.utc).strftime('%Y%m%d')
+    existentes = list(_destino().glob('oficina-%s-%sT*.json' % (int(tenant_id), dia)))
+    if existentes:
+        return None
+    return create_backup(tenant_id, token)
+
+
+__all__ = ['create_backup', 'ensure_daily_backup']

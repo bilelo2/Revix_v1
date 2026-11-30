@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 import json
 from datetime import datetime
-from sqlalchemy import create_engine, Column, Integer, String, Float, Text, DateTime
+from sqlalchemy import (create_engine, Column, Integer, String, Float, Text,
+                        DateTime, UniqueConstraint, Index)
 from sqlalchemy.orm import declarative_base, sessionmaker
-from config import DB_PATH
+from config import DB_PATH, AUTH_DB_PATH
+from tenancy import TenantMixin, register_tenant_models
 
 def decode_items(value):
     from modules.os_helpers import decode_list
@@ -19,12 +21,16 @@ def decode_items(value):
 
 Base = declarative_base()
 
-class OrdemServicoModel(Base):
+class OrdemServicoModel(TenantMixin, Base):
     __tablename__ = "ordens_servico"
+    __table_args__ = (
+        UniqueConstraint('tenant_id', 'numero', name='uq_os_tenant_numero'),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    numero = Column(String(20), unique=True, nullable=False, index=True)
-    data = Column(String(20), default=lambda: datetime.now().strftime("%d/%m/%Y"))
+    numero = Column(String(20), nullable=False, index=True)
+    # Fase 3: datas em ISO no banco; pt-BR só na apresentação.
+    data = Column(String(20), default=lambda: datetime.now().strftime("%Y-%m-%d"))
     status = Column(String(20), default="ABERTA")
     
     responsavel_id = Column(Integer, nullable=True)
@@ -51,6 +57,11 @@ class OrdemServicoModel(Base):
     # Diagnóstico
     defeito = Column(Text)
     diagnostico = Column(Text)
+    # Fase 4: textos opcionais exibidos no portal do cliente.
+    previsao = Column(Text, default="")
+    observacoes = Column(Text, default="")
+    # Instante ISO da transição para FINALIZADA (base do prazo de 30 dias).
+    finalizada_em = Column(String(30), default="")
     
     # Itens armazenados como JSON
     pecas_json = Column(Text, default="[]")
@@ -121,11 +132,11 @@ class OrdemServicoModel(Base):
             "fotos": self.fotos,
         }
 
-class LivroCaixaModel(Base):
+class LivroCaixaModel(TenantMixin, Base):
     __tablename__ = "livro_caixa"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    data = Column(String(20), default=lambda: datetime.now().strftime("%d/%m/%Y"))
+    data = Column(String(20), default=lambda: datetime.now().strftime("%Y-%m-%d"))
     tipo = Column(String(20), nullable=False) # ENTRADA ou SAÍDA
     categoria = Column(String(50), nullable=False)
     descricao = Column(String(200))
@@ -141,17 +152,21 @@ class LivroCaixaModel(Base):
             "valor": self.valor,
         }
 
-class RecebimentoModel(Base):
+class RecebimentoModel(TenantMixin, Base):
     __tablename__ = 'bg_recebimentos'
+    __table_args__ = (
+        UniqueConstraint('tenant_id', 'chave', name='uq_rec_tenant_chave'),
+        Index('ix_rec_tenant_os', 'tenant_id', 'numero_os'),
+    )
     id = Column(Integer, primary_key=True)
     numero_os = Column(String(20), nullable=False, index=True)
     valor_centavos = Column(Integer, nullable=False)
     data = Column(String(20), nullable=False)
     metodo = Column(String(30), nullable=False)
-    chave = Column(String(64), unique=True, nullable=False)
+    chave = Column(String(64), nullable=False)
 
 
-class EventoModel(Base):
+class EventoModel(TenantMixin, Base):
     __tablename__ = 'bg_eventos'
     id = Column(Integer, primary_key=True)
     data = Column(DateTime, default=datetime.utcnow)
@@ -162,6 +177,8 @@ class EventoModel(Base):
 
 class SequenciaModel(Base):
     __tablename__ = 'bg_sequencias'
+    # Chave composta: cada tenant numera suas OS independentemente.
+    tenant_id = Column(Integer, primary_key=True, nullable=False)
     nome = Column(String(30), primary_key=True)
     valor = Column(Integer, nullable=False)
 
@@ -190,5 +207,24 @@ if _database_path.exists():
                     connection.execute(f'ALTER TABLE ordens_servico ADD COLUMN {name} {sql_type}')
 
 engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False, "timeout": 30})
+
+# Fase 1/T4: converte bancos legados (com backup e checagem de contagens) antes
+# de qualquer acesso ORM, e só depois cria tabelas que ainda não existem.
+from migrations.inicial import migrate, ensure_domain_seeds  # noqa: E402
+from migrations.fotos import migrate_fotos  # noqa: E402
+from migrations.datas import migrate_datas  # noqa: E402
+from migrations.portal import migrate_portal  # noqa: E402
+migrate(AUTH_DB_PATH, DB_PATH)
+migrate_fotos(AUTH_DB_PATH, DB_PATH)
+
+register_tenant_models([
+    OrdemServicoModel, LivroCaixaModel, RecebimentoModel, EventoModel,
+    SequenciaModel,
+])
 Base.metadata.create_all(engine)
+# A 003 roda depois do create_all para encontrar as tabelas mesmo em banco novo.
+migrate_datas(AUTH_DB_PATH, DB_PATH)
+# A 004 cria portal_links e as colunas de texto livre exibidas no portal.
+migrate_portal(AUTH_DB_PATH, DB_PATH)
+ensure_domain_seeds(AUTH_DB_PATH, DB_PATH)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

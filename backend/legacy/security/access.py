@@ -1,28 +1,28 @@
 from config import AUTH_DB_PATH
-from security.store import Store
-
-PERMISSIONS = {
-    'administrador': {'os.read','os.write','os.close','os.delete','os.assign','os.work','finance.read','finance.write','backup'},
-    'gerente': {'os.read','os.write','os.close','os.assign','finance.read','finance.write'},
-    'atendimento': {'os.read','os.write'},
-    'mecanico': {'os.read','os.work'},
-    'financeiro': {'os.read','finance.read','finance.write'},
-}
+from security.store import Store, permissions_for, ROLES, PERMISSIONS  # noqa: F401
 
 
-def authorize(permission, token=None):
-    if token is None:
-        import streamlit as st
-        token = st.session_state.get('auth_token')
-    identity = Store(AUTH_DB_PATH).identity(token)
-    if identity['must_change'] or permission not in PERMISSIONS.get(identity['role'], set()):
-        raise PermissionError('Seu perfil não tem permissão para esta operação.')
+def authorize(permission, token, tenant_id=None):
+    """Autorização unificada: uma única checagem de permissão e de tenant.
+
+    O token **sempre** vem da requisição: não existe fallback de sessão do
+    Streamlit. ``tenant_id`` é obrigatório para operações de domínio: um token
+    de outra oficina (ou da plataforma, sem tenant) nunca é aceito.
+    """
+    if not token:
+        raise PermissionError('Token da requisição ausente. Entre novamente.')
+    identity = Store(AUTH_DB_PATH).identity(token, permission)
+    if tenant_id is not None:
+        if identity['is_platform'] or identity.get('tenant_id') != tenant_id:
+            raise PermissionError('Acesso negado para este tenant.')
+    elif identity['is_platform'] or identity.get('tenant_id') is None:
+        raise PermissionError('Conta da plataforma não acessa dados de domínio.')
     return identity
 
 
-def allowed(permission):
+def allowed(permission, token, tenant_id=None):
     try:
-        authorize(permission)
+        authorize(permission, token, tenant_id=tenant_id)
         return True
     except PermissionError:
         return False
