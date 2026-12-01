@@ -25,7 +25,7 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
 
   return <div className="app-shell">
     <aside className={'sidebar ' + (menu ? 'opened' : '')}>
-      <div className="brand"><div className="revix-wordmark" aria-label="Revix">REVI<b>X</b></div><img src={branding?.logo || '/logo.png'} alt="" />
+      <div className="brand"><img className="revix-brand-logo" src="/revix-logo.svg" alt="Revix" />{branding?.logo && <img className="workshop-logo" src={branding.logo} alt="" />}
         <span><strong>{branding?.nome || 'Revix'}</strong>
           <small>{branding?.telefone || 'WORKSHOP MANAGER'}</small></span></div>
       <div className="nav-section">MENU PRINCIPAL</div>

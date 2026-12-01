@@ -1,5 +1,7 @@
 package com.revix.feature.orders
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,7 +77,7 @@ fun OrdersScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("REVIX", style = MaterialTheme.typography.headlineMedium.copy(fontStyle = FontStyle.Italic), color = c.inverseOnSurface)
+                            Image(painterResource(com.revix.core.common.R.drawable.revix_wordmark), contentDescription = "Revix", modifier = Modifier.width(164.dp).height(32.dp))
                             Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = brandRed)
                         }
                         IconButton(onClick = viewModel::refreshAll, enabled = !state.loading) {

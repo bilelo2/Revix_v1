@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -74,7 +75,7 @@ fun WorkScreen(
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = c.inverseOnSurface) }
                         Column(Modifier.weight(1f)) {
-                            Text("Revix", style = MaterialTheme.typography.titleLarge, color = c.inverseOnSurface)
+                            Image(painterResource(com.revix.core.common.R.drawable.revix_wordmark), contentDescription = "Revix", modifier = Modifier.width(112.dp).height(24.dp))
                             Text("DETALHES DA OS", style = MaterialTheme.typography.labelMedium, color = c.primary)
                         }
                         IconButton(onClick = viewModel::refresh) {

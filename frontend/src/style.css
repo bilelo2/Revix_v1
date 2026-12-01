@@ -38,3 +38,11 @@ input:focus,select:focus{outline-color:#e89ca1}
 .quick-status{font-size:11px;max-width:190px;padding:7px 8px}
 .cell-actions{align-items:center;flex-wrap:wrap}
 .whatsapp-quick{color:#27865c}
+
+/* Marca vetorial Revix; identificação da oficina permanece separada. */
+.sidebar .brand>.revix-brand-logo{display:block;width:100%;height:auto;max-width:200px;object-fit:contain;border-radius:0;flex-basis:100%;margin-bottom:10px}
+.sidebar .brand>.workshop-logo{width:40px;height:40px;flex-shrink:0}
+.login-brand>.revix-brand-logo{display:block;width:min(100%,460px);height:auto;object-fit:contain;margin-bottom:12px}
+.revix-brand-tagline{font:600 12px Outfit,Arial,sans-serif;letter-spacing:.3em;color:#d7dde6;margin-bottom:28px}
+.login-brand .workshop-name{font-size:24px;margin:0 0 12px}
+@media(max-width:770px){.login-brand>.revix-brand-logo{display:block;width:min(100%,250px)}.revix-brand-tagline{font-size:10px;margin-bottom:14px}}

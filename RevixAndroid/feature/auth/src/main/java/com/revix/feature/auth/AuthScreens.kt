@@ -1,5 +1,8 @@
 package com.revix.feature.auth
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -140,8 +143,8 @@ private fun AuthShell(title: String, subtitle: String, content: @Composable Colu
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Spacer(Modifier.height(32.dp))
-            Text("REVIX", color = colors.onBackground, style = MaterialTheme.typography.headlineLarge.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
-            Text("GESTÃO AUTOMOTIVA", color = colors.primary, style = MaterialTheme.typography.labelMedium)
+            Image(painterResource(com.revix.core.common.R.drawable.revix_wordmark), contentDescription = "Revix", modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().height(48.dp))
+            Text("ERP PARA OFICINAS", color = colors.onBackground, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(16.dp))
             Text(title, color = colors.onBackground, style = MaterialTheme.typography.headlineMedium)
             Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

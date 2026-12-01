@@ -12,7 +12,7 @@ export default function PasswordChange({ user, branding, passwords, setPasswords
   onLogout: () => void;
 }) {
   return <div className="login-layout">
-    <div className="login-brand"><h1>{branding?.nome || 'Revix'}</h1><p>Proteção da sua conta</p></div>
+    <div className="login-brand"><img className="revix-brand-logo" src="/revix-logo.svg" alt="Revix" /><span className="revix-brand-tagline">ERP PARA OFICINAS</span>{branding?.nome && <h1 className="workshop-name">{branding.nome}</h1>}<p>Proteção da sua conta</p></div>
     <form className="login-card" onSubmit={onSubmit}>
       <Lock />
       <h2>Troque sua senha provisória</h2>

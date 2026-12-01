@@ -12,6 +12,8 @@
         android:name=".RevixApplication"
         android:allowBackup="false"
         android:label="@string/app_name"
+        android:icon="@mipmap/revix_launcher"
+        android:roundIcon="@mipmap/revix_launcher"
         android:theme="@style/Theme.Revix"
         android:usesCleartextTraffic="false">
 
