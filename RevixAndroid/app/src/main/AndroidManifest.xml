@@ -8,19 +8,27 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Inicializacao sob demanda: Hilt injeta o HiltWorkerFactory antes do WorkManager. -->
-    <provider
-        android:name="androidx.work.impl.WorkManagerInitializer"
-        android:authorities="${applicationId}.workmanager-init"
-        android:exported="false"
-        tools:node="remove" />
-
     <application
         android:name=".RevixApplication"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:theme="@style/Theme.Revix"
         android:usesCleartextTraffic="false">
+
+        <!-- WorkManager 2.6+ inicializa via androidx.startup. Removemos esse
+             initializer para que a inicializacao manual em RevixApplication
+             (com HiltWorkerFactory) seja a unica, evitando o crash
+             "WorkManager is already initialized". -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
