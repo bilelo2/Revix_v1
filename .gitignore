@@ -180,6 +180,10 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
+# Frontend (Node)
+frontend/node_modules/
+frontend/tsconfig.tsbuildinfo
+
 # Certificado A1: configuração local (somente cert_path; nunca a senha).
 # O modelo versionado é backend/nfse_local.EXEMPLO.json.
 /backend/nfse_local.json
