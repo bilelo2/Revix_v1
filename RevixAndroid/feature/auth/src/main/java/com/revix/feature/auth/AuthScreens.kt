@@ -1,5 +1,13 @@
 package com.revix.feature.auth
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,7 +44,7 @@ fun LoginScreen(
         if (state.mustChange) onMustChange() else if (state.signedInUser != null) onSignedIn()
     }
 
-    AuthShell(title = "Revix — Acesso da oficina") {
+    AuthShell(title = "Bem-vindo.", subtitle = "Acesse seu ambiente de trabalho.") {
         OutlinedTextField(
             value = state.tenant,
             onValueChange = viewModel::onTenant,
@@ -65,8 +73,8 @@ fun LoginScreen(
         Button(
             onClick = viewModel::submitLogin,
             enabled = !state.loading,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Entrar") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Entrar no sistema") }
         if (state.loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
     }
 }
@@ -82,8 +90,8 @@ fun ChangePasswordScreen(
         if (!state.mustChange && state.signedInUser != null) onDone()
     }
 
-    AuthShell(title = "Trocar senha provisória") {
-        Text("Por segurança, defina uma nova senha antes de continuar.")
+    AuthShell(title = "Trocar senha provisória", subtitle = "Proteja o acesso à sua oficina.") {
+        Text("Por segurança, defina uma nova senha antes de continuar.", color = MaterialTheme.colorScheme.onBackground)
         OutlinedTextField(
             value = state.oldPassword,
             onValueChange = viewModel::onOldPassword,
@@ -112,19 +120,37 @@ fun ChangePasswordScreen(
 }
 
 @Composable
-private fun AuthShell(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+private fun AuthShell(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = darkColorScheme(
+        primary = Color(0xFFF6A247),
+        onPrimary = Color(0xFF171E29),
+        background = Color(0xFF171E29),
+        surface = Color(0xFF293342),
+        onSurface = Color(0xFFF1F3F6),
+        onBackground = Color(0xFFF1F3F6),
+        onSurfaceVariant = Color(0xFFB7C2D0),
+        outline = Color(0xFF758398),
+        error = Color(0xFFFFB4AB),
+    )
+    MaterialTheme(colorScheme = colors) {
+        Surface(color = colors.background, contentColor = colors.onBackground) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+            modifier = Modifier.fillMaxSize().background(colors.background)
+                .imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Spacer(Modifier.height(32.dp))
+            Text("Revix", color = colors.onBackground, style = MaterialTheme.typography.headlineLarge)
+            Text("GESTÃO AUTOMOTIVA", color = colors.primary, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(16.dp))
+            Text(title, color = colors.onBackground, style = MaterialTheme.typography.headlineMedium)
+            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+        }
     }
 }
