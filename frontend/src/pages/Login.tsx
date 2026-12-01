@@ -36,6 +36,7 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
 
   return <div className="login-layout">
     <div className="login-brand">
+      <div className="revix-wordmark" aria-label="Revix">REVI<b>X</b></div>
       <img src={branding?.logo || '/logo.png'} alt={branding?.nome || 'Revix'} />
       <h1>{branding?.nome || 'Revix'}</h1>
       <p>Gestão de oficina de um jeito mais inteligente.</p>

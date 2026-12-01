@@ -5,6 +5,7 @@ import com.revix.core.model.LoginRequest
 import com.revix.core.model.LogoutRequest
 import com.revix.core.model.OkResponse
 import com.revix.core.model.OrdersPage
+import com.revix.core.model.OrdersSummary
 import com.revix.core.model.PhotoUploadResponse
 import com.revix.core.model.RefreshRequest
 import com.revix.core.model.TechnicalOrder
@@ -45,6 +46,9 @@ interface ApiService {
         @Query("q") query: String? = null,
         @Query("status") status: String? = null,
     ): OrdersPage
+
+    @GET("api/orders/summary")
+    suspend fun ordersSummary(): OrdersSummary
 
     @GET("api/orders/{numero}/technical")
     suspend fun technical(@Path("numero") numero: String): TechnicalOrder

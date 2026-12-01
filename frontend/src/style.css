@@ -13,3 +13,28 @@
 /* Patch 04 — agenda financeira */
 .agenda{margin-bottom:24px}.agenda-header{display:flex;align-items:start;justify-content:space-between;gap:18px;flex-wrap:wrap}.agenda-header h3{margin-bottom:5px}.agenda-header p{font-size:12px;color:#75849a;margin-bottom:18px}.agenda-sound{display:flex;flex-direction:row;align-items:center;gap:9px;background:#f1f5ff;border-radius:10px;padding:10px 12px}.agenda-sound input{width:17px;height:17px}.agenda-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}.agenda-stats>div{border:1px solid #e5ebf5;border-radius:12px;padding:14px}.agenda-stats strong{display:block;font-size:21px;color:#243a67}.agenda-stats span{display:block;font-size:11px;color:#7c8a9d;margin-top:4px}.agenda-form{border-top:1px solid #e7ebf1;padding-top:20px;margin-bottom:25px}.agenda-form h3{margin:0}.agenda-actions{display:flex;gap:7px;flex-wrap:wrap}.agenda-list-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.agenda-list-header h3{margin:0}.agenda-list-header select{max-width:170px}.agenda-pill{display:inline-flex;padding:5px 8px;border-radius:6px;background:#eef2f8;color:#4b5b71;font-size:11px;font-weight:700}.agenda-pill.paid{background:#e4f9ed;color:#158052}.agenda-pill.overdue{background:#fee8e7;color:#aa2e39}.agenda-pill.soon{background:#fff3dc;color:#916013}.agenda-note{display:block;margin-top:14px;line-height:1.5}@media(max-width:660px){.agenda-stats{grid-template-columns:1fr}.agenda-header{display:block}.agenda .agenda-actions .btn{white-space:normal}}
 @media print{.agenda{display:none!important}}
+
+/* Revix — identidade unificada; cores de status continuam semânticas. */
+:root{--revix-graphite:#171e29;--revix-steel:#293342;--revix-red:#ff2020;--revix-action:#c91e27;--revix-ice:#f1f3f6;color:var(--revix-graphite);background:var(--revix-ice)}
+.sidebar{background:var(--revix-graphite)}
+.nav-link:hover,.nav-link.selected{background:var(--revix-steel)}
+.nav-link.selected{box-shadow:inset 3px 0 var(--revix-red)}
+.sidebar-bottom{border-top-color:var(--revix-steel)}
+.user-circle{background:var(--revix-action)}
+.btn.primary{background:var(--revix-action);border-color:var(--revix-action);box-shadow:0 4px 12px #c91e2722}
+.btn.primary:hover{background:#a91921;border-color:#a91921}
+.eyebrow,.bold-cell{color:var(--revix-action)}
+input:focus,select:focus{outline-color:#e89ca1}
+.login-layout{background:var(--revix-ice)}
+.login-brand{background:linear-gradient(140deg,var(--revix-graphite),var(--revix-steel))}
+.login-brand p{color:#c5ceda}
+.login-feature{border-color:#596578;color:#d7dde6}
+.revix-wordmark{font-family:Outfit,Arial,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.045em;color:#fff;white-space:nowrap}
+.revix-wordmark b{color:var(--revix-red)}
+.login-brand .revix-wordmark{font-size:clamp(44px,7vw,80px);line-height:1.05;margin-bottom:12px}
+.sidebar .revix-wordmark{font-size:26px;line-height:1}
+.sidebar .brand{flex-wrap:wrap}
+.sidebar .brand>.revix-wordmark{flex-basis:100%}
+.quick-status{font-size:11px;max-width:190px;padding:7px 8px}
+.cell-actions{align-items:center;flex-wrap:wrap}
+.whatsapp-quick{color:#27865c}

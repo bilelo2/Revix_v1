@@ -280,6 +280,11 @@ class Work(BaseModel):
     diagnostico:str
     status:str
     versao:int
+class OrderStatusUpdate(BaseModel):
+    status: str
+    versao: int = Field(ge=1)
+
+
 class Assignment(BaseModel):
     responsavel_id:int|None
     versao:int
@@ -464,6 +469,11 @@ def orders_legacy(u=Depends(tenant_user('os.read'))):
     """Modo legado explícito (array), compatibilidade temporária de callers."""
     return _lista_orders(u)
 
+@app.get('/api/orders/summary')
+def orders_summary(u=Depends(tenant_user('os.read'))):
+    return svc.resumo_ordens_servico(u['tenant_id'], _token(u))
+
+
 @app.get('/api/orders/next-number')
 def next_number(u=Depends(tenant_user('os.write'))):
     return {'numero':svc.proximo_numero_os(u['tenant_id'], _token(u))}
@@ -488,6 +498,11 @@ def update_order(numero:str,body:Order,u=Depends(tenant_user('os.write'))):
     saved=svc.salvar_ou_atualizar_os(tid,payload,_token(u))
     fiscal.set_document(tid,saved['numero'],doc)
     return {**saved,'cliente_documento':doc}
+@app.patch('/api/orders/{numero}/status')
+def update_order_status(numero:str, body:OrderStatusUpdate, u=Depends(tenant_user('os.write'))):
+    return svc.atualizar_status_os(u['tenant_id'], numero, body.status, body.versao, _token(u))
+
+
 @app.delete('/api/orders/{numero}')
 def delete_order(numero:str,u=Depends(tenant_user('os.delete'))):
     svc.deletar_ordem_servico(u['tenant_id'],numero,_token(u));return {'ok':True}

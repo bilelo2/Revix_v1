@@ -102,3 +102,9 @@ data class PhotoUploadResponse(
     val fotos: List<String> = emptyList(),
     val total: Int = 0,
 )
+
+/** Contagens totais, calculadas pelo servidor no escopo de acesso da sessão. */
+data class OrdersSummary(
+    val counts: Map<String, Int> = emptyMap(),
+    val total: Int = 0,
+)

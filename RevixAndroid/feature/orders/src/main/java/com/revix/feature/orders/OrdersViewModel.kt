@@ -8,6 +8,8 @@ import com.revix.core.database.OrderEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import com.revix.core.model.OrdersSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,9 @@ data class OrdersUiState(
     val error: String? = null,
     val total: Int = 0,
     val loaded: Int = 0,
+    val summary: OrdersSummary? = null,
+    val summaryLoading: Boolean = false,
+    val summaryError: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -43,6 +48,7 @@ class OrdersViewModel @Inject constructor(
 
     private val _queryInput = MutableStateFlow("")
     private var refreshJob: Job? = null
+    private var summaryJob: Job? = null
 
     val orders = _ui
         .map { it.query to it.status }
@@ -66,6 +72,25 @@ class OrdersViewModel @Inject constructor(
     fun onStatus(value: String) {
         _ui.update { it.copy(status = value) }
         refresh()
+    }
+
+    fun refreshAll() {
+        refresh()
+        refreshSummary()
+    }
+
+    fun refreshSummary() {
+        summaryJob?.cancel()
+        _ui.update { it.copy(summaryLoading = true, summaryError = null) }
+        summaryJob = viewModelScope.launch(dispatchers.io) {
+            val result = repository.summary()
+            ensureActive()
+            result.fold(
+                onSuccess = { data -> _ui.update { it.copy(summary = data, summaryLoading = false) } },
+                onFailure = { error -> _ui.update { it.copy(summaryLoading = false,
+                    summaryError = error.message ?: "Resumo indisponível.") } },
+            )
+        }
     }
 
     fun clearError() = _ui.update { it.copy(error = null) }

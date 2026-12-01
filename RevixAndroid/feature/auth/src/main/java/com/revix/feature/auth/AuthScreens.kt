@@ -122,7 +122,7 @@ fun ChangePasswordScreen(
 @Composable
 private fun AuthShell(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     val colors = darkColorScheme(
-        primary = Color(0xFFF6A247),
+        primary = Color(0xFFFF4545),
         onPrimary = Color(0xFF171E29),
         background = Color(0xFF171E29),
         surface = Color(0xFF293342),
@@ -140,7 +140,7 @@ private fun AuthShell(title: String, subtitle: String, content: @Composable Colu
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Spacer(Modifier.height(32.dp))
-            Text("Revix", color = colors.onBackground, style = MaterialTheme.typography.headlineLarge)
+            Text("REVIX", color = colors.onBackground, style = MaterialTheme.typography.headlineLarge.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
             Text("GESTÃO AUTOMOTIVA", color = colors.primary, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(16.dp))
             Text(title, color = colors.onBackground, style = MaterialTheme.typography.headlineMedium)

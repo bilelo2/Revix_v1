@@ -5,7 +5,8 @@ import androidx.compose.ui.graphics.Color
 object RevixColors {
     val Graphite = Color(0xFF171E29)
     val Steel = Color(0xFF293342)
-    val Amber = Color(0xFFF6A247)
+    val Red = Color(0xFFFF2020)
+    val ActionRed = Color(0xFFC91E27)
     val Ice = Color(0xFFF1F3F6)
     val White = Color(0xFFFFFFFF)
     val Muted = Color(0xFF536174)

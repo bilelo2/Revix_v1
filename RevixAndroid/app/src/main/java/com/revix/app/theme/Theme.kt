@@ -9,10 +9,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val IndustrialColors = lightColorScheme(
-    primary = RevixColors.Amber,
-    onPrimary = RevixColors.Graphite,
-    primaryContainer = Color(0xFFFFE8CE),
-    onPrimaryContainer = Color(0xFF713A00),
+    primary = RevixColors.ActionRed,
+    onPrimary = RevixColors.White,
+    primaryContainer = Color(0xFFFFE2E3),
+    onPrimaryContainer = Color(0xFF82141C),
     secondary = RevixColors.Steel,
     onSecondary = RevixColors.White,
     secondaryContainer = Color(0xFFE3E8EF),

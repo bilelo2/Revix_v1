@@ -1,10 +1,12 @@
-import React from 'react';
-import { Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { brl, formatDate, statuses, toCsv, type Order } from '../types';
+import React, { useState } from 'react';
+import { Download, Pencil, Plus, Printer, Search, Trash2 } from 'lucide-react';
+import { brl, formatDate, statuses, toCsv, type Order, type Branding } from '../types';
 import { Status } from '../components/ui';
+import { printOrder } from '../printOrder';
+import WhatsAppOrder from '../WhatsAppOrder';
 
 export default function Orders({ orders, total, limit, offset, query, onQuery, filter, onFilter, onLimit, onOffset,
-  can, onNew, onOpen, onDelete }: {
+  can, onNew, onOpen, onDelete, branding, onStatus }: {
   orders: Order[];
   total: number;
   limit: number;
@@ -19,7 +21,17 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
   onNew: () => void;
   onOpen: (order: Order) => void;
   onDelete: (numero: string) => void;
+  branding?: Branding | null;
+  onStatus?: (order: Order, status: string) => Promise<void>;
 }) {
+  const [updating, setUpdating] = useState<Set<string>>(() => new Set());
+  const changeStatus = async (order: Order, status: string) => {
+    const numero = order.numero;
+    if (!numero || !onStatus || updating.has(numero) || status === order.status) return;
+    setUpdating(old => new Set(old).add(numero));
+    try { await onStatus(order, status); }
+    finally { setUpdating(old => { const next = new Set(old); next.delete(numero); return next; }); }
+  };
   const first = total ? offset + 1 : 0;
   const last = Math.min(offset + limit, total);
   const exportCsv = () => toCsv(orders.map(({ fotos, pecas_lista, servicos_lista, ...rest }) => rest), 'bg_ordens.csv');
@@ -51,10 +63,19 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
           <td>{formatDate(o.data) || '—'}</td>
           <td><strong>{o.cliente_nome || '—'}</strong><small>{o.veic_marca} {o.veic_modelo}</small></td>
           <td>{o.veic_placa || '—'}</td>
-          <td><Status status={o.status} /></td>
+          <td>{can('os.write') && onStatus && o.numero && o.versao !== undefined &&
+            (o.status !== 'FINALIZADA' || can('os.close')) ?
+            <select className="quick-status" aria-label={`Status da OS ${o.numero}`}
+              value={o.status} disabled={updating.has(o.numero)}
+              onChange={e => void changeStatus(o, e.target.value)}>
+              {statuses.filter(s => s !== 'FINALIZADA' || can('os.close')).map(s => <option key={s}>{s}</option>)}
+            </select> : <Status status={o.status} />}</td>
           {can('finance.read') && <td>{brl(o.total)}</td>}
           <td><div className="cell-actions">
             <button className="icon-button" title="Abrir OS" onClick={() => onOpen(o)}><Pencil size={17} /></button>
+            {can('os.write') && can('finance.read') && o.numero && <button className="icon-button" type="button"
+              title="Imprimir OS" aria-label={`Imprimir OS ${o.numero}`} onClick={() => printOrder(o, branding)}><Printer size={17} /></button>}
+            {can('os.write') && o.numero && <WhatsAppOrder order={o} branding={branding} compact />}
             {can('os.delete') && <button className="icon-button red" title="Excluir OS"
               onClick={() => { if (confirm(`Excluir OS ${o.numero}?`)) onDelete(String(o.numero)); }}><Trash2 size={17} /></button>}
           </div></td>

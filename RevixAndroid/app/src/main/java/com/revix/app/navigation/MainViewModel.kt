@@ -16,6 +16,9 @@ data class MainUiState(
     val loggedIn: Boolean = false,
     val mustChange: Boolean = false,
     val expired: Boolean = false,
+    val workshopName: String = "",
+    val userName: String = "",
+    val role: String = "",
 )
 
 @HiltViewModel
@@ -44,8 +47,14 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun snapshot() = MainUiState(
-        loggedIn = session.isLoggedIn(),
-        mustChange = session.mustChange(),
-    )
+    private fun snapshot(): MainUiState {
+        val current = session.snapshot()
+        return MainUiState(
+            loggedIn = session.isLoggedIn(),
+            mustChange = session.mustChange(),
+            workshopName = current?.user?.tenantName.orEmpty().ifBlank { current?.user?.tenantSlug.orEmpty() },
+            userName = current?.user?.name.orEmpty(),
+            role = current?.user?.role.orEmpty(),
+        )
+    }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,18 +27,24 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.revix.core.database.OrderEntity
 
-private val STATUS_OPTIONS = listOf("" to "Todas", "EM EXECUÇÃO" to "Em execução",
-    "AGUARDANDO PEÇA" to "Aguardando peça", "PRONTO" to "Pronto")
+private val STATUS_OPTIONS = listOf("" to "Todas", "ORÇAMENTO" to "Orçamento",
+    "APROVADO" to "Aprovado", "EM EXECUÇÃO" to "Em serviço",
+    "AGUARDANDO PEÇA" to "Aguardando peças", "PRONTO" to "Pronto", "FINALIZADA" to "Finalizada")
 
 @Composable
 fun OrdersScreen(
     onOpenOrder: (String) -> Unit,
     onLogout: () -> Unit,
     viewModel: OrdersViewModel = hiltViewModel(),
+    workshopName: String = "",
+    userName: String = "",
+    role: String = "",
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val orders by viewModel.orders.collectAsStateWithLifecycle()
     val c = MaterialTheme.colorScheme
+    val brandRed = Color(0xFFFF4545)
+    LaunchedEffect(Unit) { viewModel.refreshSummary() }
 
     Scaffold(
         containerColor = c.background,
@@ -46,8 +54,8 @@ fun OrdersScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.List, null, tint = c.primary)
-                        Text("Serviços", color = c.primary, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.List, null, tint = brandRed)
+                        Text("Serviços", color = brandRed, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = c.inverseOnSurface)) {
                         Icon(Icons.Default.ExitToApp, null)
@@ -68,20 +76,55 @@ fun OrdersScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Revix", style = MaterialTheme.typography.headlineMedium, color = c.inverseOnSurface)
-                            Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = c.primary)
+                            Text("REVIX", style = MaterialTheme.typography.headlineMedium.copy(fontStyle = FontStyle.Italic), color = c.inverseOnSurface)
+                            Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = brandRed)
                         }
-                        IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
+                        IconButton(onClick = viewModel::refreshAll, enabled = !state.loading) {
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }
                     }
-                    Text("Meus serviços", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
-                    Text("Acompanhe suas ordens de serviço.", color = Color(0xFFB7C2D0), style = MaterialTheme.typography.bodyMedium)
-                    if (state.query.isBlank() && state.status.isBlank()) {
-                        Text("Ordens carregadas", color = Color(0xFFB7C2D0), style = MaterialTheme.typography.labelMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Metric("Em execução", orders.count { it.status == "EM EXECUÇÃO" }, Modifier.weight(1f))
-                            Metric("Aguardando peça", orders.count { it.status == "AGUARDANDO PEÇA" }, Modifier.weight(1f))
+                    if (workshopName.isNotBlank()) Text(workshopName, color = c.inverseOnSurface, style = MaterialTheme.typography.titleMedium)
+                    Text(if (userName.isBlank()) "Meus serviços" else "Olá, $userName",
+                        style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
+                    Text(if (role == "mecanico") "Suas ordens atribuídas" else "Ordens disponíveis para seu perfil",
+                        color = Color(0xFFB7C2D0), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Visão geral", style = MaterialTheme.typography.titleLarge)
+                    if (state.summaryLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (state.summaryError != null) {
+                        Text("Resumo indisponível. Atualize para obter os totais do servidor.", color = c.error, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = viewModel::refreshSummary) { Text("Atualizar resumo") }
+                    }
+                    state.summary?.takeIf { state.summaryError == null }?.let { summary ->
+                        Card(colors = CardDefaults.cardColors(containerColor = c.surface), shape = MaterialTheme.shapes.large) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("${summary.total} ordens", style = MaterialTheme.typography.headlineSmall)
+                                Text("Distribuição por status", color = c.onSurfaceVariant)
+                                STATUS_OPTIONS.drop(1).forEach { (key, label) ->
+                                    val count = summary.counts[key] ?: 0
+                                    val fraction = if (summary.total > 0) (count.toFloat() / summary.total).coerceIn(0f, 1f) else 0f
+                                    val barColor = when (key) {
+                                        "EM EXECUÇÃO" -> c.primary
+                                        "AGUARDANDO PEÇA" -> Color(0xFFB57A13)
+                                        "PRONTO", "FINALIZADA" -> c.tertiary
+                                        else -> Color(0xFF63748A)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                            Text(count.toString(), fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(8.dp).background(c.surfaceVariant, MaterialTheme.shapes.small)) {
+                                            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(barColor, MaterialTheme.shapes.small))
+                                        }
+                                    }
+                                }
+                                val other = summary.counts.filterKeys { key -> STATUS_OPTIONS.none { it.first == key } }.values.sum()
+                                if (other > 0) Text("Outros status: $other", color = c.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -116,7 +159,7 @@ fun OrdersScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ordens atribuídas", style = MaterialTheme.typography.titleMedium)
+                        Text(if (role == "mecanico") "Ordens atribuídas" else "Ordens de serviço", style = MaterialTheme.typography.titleMedium)
                         Text(if (state.error != null) "${orders.size} no aparelho" else "${orders.size} de ${state.total}",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }

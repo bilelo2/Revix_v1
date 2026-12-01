@@ -28,6 +28,13 @@ class OrdersRepository @Inject constructor(
         return store.database.orderDao().observe(tenant, query, status)
     }
 
+    suspend fun summary(): Result<com.revix.core.model.OrdersSummary> = withContext(dispatchers.io) {
+        runCatching {
+            requireTenant()
+            safeApiCall { api.ordersSummary() }
+        }
+    }
+
     suspend fun refresh(query: String, status: String): Result<Int> = withContext(dispatchers.io) {
         runCatching {
             val tenant = requireTenant()

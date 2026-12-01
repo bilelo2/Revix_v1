@@ -120,6 +120,20 @@ def listar_ordens_servico(tenant_id, token=None):
         return rows
 
 
+def resumo_ordens_servico(tenant_id, token=None):
+    """Contagem integral das OS visíveis, independente de paginação."""
+    user = authorize('os.read', token, tenant_id)
+    with tenant_session(tenant_id) as db:
+        query = db.query(OrdemServicoModel.status).filter_by(tenant_id=tenant_id, excluida=0)
+        if user['role'] == 'mecanico':
+            query = query.filter_by(responsavel_id=user['id'])
+        counts = {status: 0 for status in sorted(STATUSES)}
+        for (raw_status,) in query.all():
+            status = normalize_status(raw_status)
+            counts[status] = counts.get(status, 0) + 1
+        return {'counts': counts, 'total': sum(counts.values())}
+
+
 def obter_os(tenant_id, numero, token=None):
     user = authorize('os.read', token, tenant_id)
     if user['role'] == 'mecanico':
@@ -248,6 +262,39 @@ def salvar_ou_atualizar_os(tenant_id, dados, token=None):
         fotos_store.sincronizar_os(tenant_id, obj.numero, photos)
         db.refresh(obj)
         return _dict(obj, tenant_id)
+
+
+def atualizar_status_os(tenant_id, numero, status, versao, token=None):
+    """Altera exclusivamente o status, com controle de versão e auditoria."""
+    user = authorize('os.write', token, tenant_id)
+    if status not in STATUSES:
+        raise ValueError('Status inválido.')
+    with tenant_session(tenant_id) as db:
+        db.execute(text('BEGIN IMMEDIATE'))
+        obj = _load(db, tenant_id, numero, user)
+        if obj.versao != versao:
+            raise ValueError('Esta OS foi alterada por outro usuário. Atualize a lista.')
+        anterior = normalize_status(obj.status)
+        if status == 'FINALIZADA' or anterior == 'FINALIZADA':
+            authorize('os.close', token, tenant_id)
+        if anterior == status:
+            return {'numero': obj.numero, 'status': status, 'versao': obj.versao}
+        obj.status = status
+        obj.versao += 1
+        _event(db, user, 'os_status_atualizado', obj.numero)
+        import portal
+        if status == 'FINALIZADA':
+            obj.finalizada_em = portal.agora_iso()
+            expira = portal._expiracao_os(status, obj.finalizada_em)
+            sql, params = portal.expirar_os_sql(tenant_id, obj.id, expira, forcar=True)
+            db.execute(text(sql), params)
+        elif anterior == 'FINALIZADA' or obj.finalizada_em:
+            obj.finalizada_em = ''
+            sql, params = portal.limpar_expiracao_os_sql(tenant_id, obj.id)
+            db.execute(text(sql), params)
+        result = {'numero': obj.numero, 'status': status, 'versao': obj.versao}
+        db.commit()
+        return result
 
 
 def deletar_ordem_servico(tenant_id, numero_os, token=None):

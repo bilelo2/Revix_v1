@@ -61,6 +61,9 @@ fun RevixNavHost() {
             OrdersScreen(
                 onOpenOrder = { numero -> navController.navigate("work/$numero") },
                 onLogout = mainViewModel::logout,
+                workshopName = gate.workshopName,
+                userName = gate.userName,
+                role = gate.role,
             )
         }
         composable("work/{numero}") {

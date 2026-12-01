@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  api, post, put, del, auth, lastTenantSlug, login as loginTenant, platformLogin, setupTenant,
+  api, post, put, patch, del, auth, lastTenantSlug, login as loginTenant, platformLogin, setupTenant,
   confirmRecovery, logout as logoutApi, getBranding, ordersApi, ApiError, isAuthEntryPath, emptyOrder, dateToday,
   type AuthSession, type Branding, type Order, type User,
 } from './api';
@@ -227,6 +227,26 @@ export default function AppAutenticado() {
     try { await fn(); notify(success); await refresh(); } catch (e) { handleError(e); }
   };
 
+  const updateOrderStatus = async (order: Order, status: string) => {
+    if (!can('os.write') || !order.numero || order.versao === undefined) return;
+    const generation = generationRef.current, slug = activeSlugRef.current;
+    const current = () => isCurrent(generation, slug);
+    setError('');
+    try {
+      const saved = await patch<{ numero: string; status: string; versao: number }>(
+        '/orders/' + encodeURIComponent(order.numero) + '/status', { status, versao: order.versao });
+      if (!current()) return;
+      setOrders(rows => rows.map(row => row.numero === saved.numero ? { ...row, ...saved } : row));
+      notify('Status da OS atualizado');
+      await refresh();
+    } catch (e) {
+      if (current()) {
+        handleError(e);
+        setOrdersTick(t => t + 1);
+      }
+    }
+  };
+
   const selectPage = (nextPage: string) => {
     setPage(nextPage); setMenu(false); setError('');
     if (nextPage === 'audit' && can('backup')) {
@@ -265,6 +285,7 @@ export default function AppAutenticado() {
         query={queryInput} onQuery={setQueryInput} filter={filter}
         onFilter={value => { setFilter(value); setOrdersOffset(0); }}
         onLimit={setOrdersLimit} onOffset={setOrdersOffset} can={can}
+        branding={activeBranding} onStatus={updateOrderStatus}
         onNew={() => { setEditing({ ...emptyOrder }); setShowOrder(true); }}
         onOpen={o => { setEditing(o); setShowOrder(true); }}
         onDelete={numero => void action(() => del('/orders/' + numero), 'OS excluída')} />}
