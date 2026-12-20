@@ -37,8 +37,7 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
 
   return <div className="login-layout">
     <div className="login-brand">
-      <img src={branding?.logo || '/logo.png'} alt={branding?.nome || 'Revix'} />
-      <h1>{branding?.nome || 'Revix'}</h1>
+      <img className="login-logo" src="/logo-revix.png" alt="Revix — ERP para oficinas" />
       <p>Gestão de oficina de um jeito mais inteligente.</p>
       <div className="login-feature">Ordens de serviço • Operação • Financeiro</div>
     </div>

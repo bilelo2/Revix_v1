@@ -23,7 +23,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.revix.core.common.StatusPalette
 import com.revix.core.database.OrderEntity
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.remember
 
 private val STATUS_OPTIONS = listOf("" to "Todas", "EM EXECUÇÃO" to "Em execução",
     "AGUARDANDO PEÇA" to "Aguardando peça", "PRONTO" to "Pronto")
@@ -46,8 +52,8 @@ fun OrdersScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.List, null, tint = c.primary)
-                        Text("Serviços", color = c.primary, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.List, null, tint = c.inversePrimary)
+                        Text("Serviços", color = c.inversePrimary, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = c.inverseOnSurface)) {
                         Icon(Icons.Default.ExitToApp, null)
@@ -67,18 +73,20 @@ fun OrdersScreen(
                 Column(Modifier.fillMaxWidth().background(c.inverseSurface).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        BrandIcon(Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Revix", style = MaterialTheme.typography.headlineMedium, color = c.inverseOnSurface)
-                            Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = c.primary)
+                            Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = c.inversePrimary)
                         }
                         IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }
                     }
                     Text("Meus serviços", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
-                    Text("Acompanhe suas ordens de serviço.", color = Color(0xFFB7C2D0), style = MaterialTheme.typography.bodyMedium)
+                    Text("Acompanhe suas ordens de serviço.", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.bodyMedium)
                     if (state.query.isBlank() && state.status.isBlank()) {
-                        Text("Ordens carregadas", color = Color(0xFFB7C2D0), style = MaterialTheme.typography.labelMedium)
+                        Text("Ordens carregadas", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.labelMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Metric("Em execução", orders.count { it.status == "EM EXECUÇÃO" }, Modifier.weight(1f))
                             Metric("Aguardando peça", orders.count { it.status == "AGUARDANDO PEÇA" }, Modifier.weight(1f))
@@ -102,7 +110,8 @@ fun OrdersScreen(
                             FilterChip(selected = state.status == option,
                                 onClick = { viewModel.onStatus(option) }, label = { Text(label, maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary))
+                                    selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary,
+                                    containerColor = c.surface))
                         }
                     }
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -145,7 +154,7 @@ private fun Metric(label: String, count: Int, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Surface(modifier, color = c.secondary, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(count.toString().padStart(2, '0'), style = MaterialTheme.typography.headlineSmall, color = c.primary)
+            Text(count.toString().padStart(2, '0'), style = MaterialTheme.typography.headlineSmall, color = c.inversePrimary)
             Text(label, color = c.onSecondary, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -154,7 +163,7 @@ private fun Metric(label: String, count: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun OrderRow(order: OrderEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val label = STATUS_OPTIONS.find { it.first == order.status }?.second ?: order.status
+    val badge = StatusPalette.of(order.status)
     Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = c.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
@@ -162,16 +171,15 @@ private fun OrderRow(order: OrderEntity, onClick: () -> Unit, modifier: Modifier
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("OS #${order.numero}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Surface(color = if (order.status == "PRONTO") Color(0xFFD9F2E5) else c.primaryContainer,
-                    shape = MaterialTheme.shapes.small) {
-                    Text(label.ifBlank { "Sem status" }, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        color = if (order.status == "PRONTO") Color(0xFF17613E) else c.onPrimaryContainer,
+                Surface(color = Color(badge.background), shape = MaterialTheme.shapes.small) {
+                    Text(order.status.ifBlank { "SEM STATUS" }, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Color(badge.content), fontWeight = FontWeight.ExtraBold,
                         style = MaterialTheme.typography.labelMedium)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(color = c.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-                    Icon(Icons.Default.Build, null, Modifier.padding(14.dp).size(26.dp), tint = c.secondary)
+                    Icon(Icons.Default.Build, null, Modifier.padding(14.dp).size(26.dp), tint = c.onSecondaryContainer)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(listOf(order.veicMarca, order.veicModelo).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Veículo não informado" },
@@ -190,4 +198,11 @@ private fun OrderRow(order: OrderEntity, onClick: () -> Unit, modifier: Modifier
             }
         }
     }
+}
+
+@Composable
+private fun BrandIcon(modifier: Modifier) {
+    val context = LocalContext.current
+    val id = remember { context.resources.getIdentifier("ic_rx", "drawable", context.packageName) }
+    if (id != 0) Image(painterResource(id), null, modifier)
 }

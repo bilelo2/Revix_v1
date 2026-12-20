@@ -563,6 +563,26 @@ def order_technical(numero:str,u=Depends(tenant_user('os.read',roles={'mecanico'
         raise HTTPException(status_code=404, detail='OS indisponível para seu acesso.') from exc
 
 
+_MIME_FOTOS={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'}
+
+
+@app.get('/api/photos/{tenant_id}/{arquivo}')
+def servir_foto(tenant_id:int, arquivo:str, u=Depends(tenant_user('os.read'))):
+    """Serve a foto de uma OS apenas ao próprio tenant (Bearer obrigatório)."""
+    if tenant_id!=u['tenant_id']:
+        raise HTTPException(status_code=404, detail='Foto não encontrada.')
+    caminho=fotos_store.localizar_para_servir(u['tenant_id'],arquivo)
+    mime=_MIME_FOTOS.get(caminho.suffix.lower()) if caminho else None
+    if not caminho or not mime:
+        raise HTTPException(status_code=404, detail='Foto não encontrada.')
+    try:
+        dados=caminho.read_bytes()
+    except OSError as exc:
+        raise HTTPException(status_code=404, detail='Foto não encontrada.') from exc
+    return Response(content=dados, media_type=mime, headers={
+        'Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'})
+
+
 @app.post('/api/orders/{numero}/photos')
 async def order_photos(numero:str, files:list[UploadFile]=File(...),
                        u=Depends(tenant_user('os.read'))):

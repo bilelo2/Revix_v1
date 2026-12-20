@@ -17,7 +17,10 @@ export default function Modal({ titleId, onClose, className = '', children }: {
     const items = () => Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE));
     const first = items().find(el => !el.hasAttribute('data-close')) || items()[0];
     (first || node).focus();
+    // Com diálogos empilhados (ex.: visualizador de foto sobre a OS) só o do topo reage.
+    const isTop = () => { const all = document.querySelectorAll('[role="dialog"][aria-modal="true"]'); return all[all.length - 1] === node; };
     const onKey = (e: KeyboardEvent) => {
+      if (!isTop()) return;
       if (e.key === 'Escape') { e.stopPropagation(); closeRef.current(); return; }
       if (e.key !== 'Tab') return;
       const list = items();

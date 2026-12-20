@@ -5,7 +5,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
@@ -121,36 +126,34 @@ fun ChangePasswordScreen(
 
 @Composable
 private fun AuthShell(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    val colors = darkColorScheme(
-        primary = Color(0xFFF6A247),
-        onPrimary = Color(0xFF171E29),
-        background = Color(0xFF171E29),
-        surface = Color(0xFF293342),
-        onSurface = Color(0xFFF1F3F6),
-        onBackground = Color(0xFFF1F3F6),
-        onSurfaceVariant = Color(0xFFB7C2D0),
-        outline = Color(0xFF758398),
-        error = Color(0xFFFFB4AB),
-    )
-    MaterialTheme(colorScheme = colors) {
-        Surface(color = colors.background, contentColor = colors.onBackground) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(colors.background)
-                .imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Spacer(Modifier.height(32.dp))
-            Text("Revix", color = colors.onBackground, style = MaterialTheme.typography.headlineLarge)
-            Text("GESTÃO AUTOMOTIVA", color = colors.primary, style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.height(16.dp))
-            Text(title, color = colors.onBackground, style = MaterialTheme.typography.headlineMedium)
-            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                content = content,
-            )
+    val navy = Color(0xFF111D32)
+    val context = LocalContext.current
+    val logoId = remember { context.resources.getIdentifier("logo_revix", "drawable", context.packageName) }
+    Column(
+        modifier = Modifier.fillMaxSize().background(navy)
+            .imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Spacer(Modifier.height(24.dp))
+        if (logoId != 0) {
+            Image(painterResource(logoId), "Revix - ERP para oficinas",
+                Modifier.fillMaxWidth(0.7f).widthIn(max = 280.dp), contentScale = ContentScale.Fit)
+        } else {
+            Text("Revix", color = Color.White, style = MaterialTheme.typography.headlineLarge)
         }
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                content()
+            }
         }
     }
 }

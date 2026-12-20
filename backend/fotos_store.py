@@ -10,9 +10,9 @@ o diretório de trabalho). A migração 002 canonicaliza anexos legados para
 ``IMG_DIR/<tenant_id>/``; um mesmo arquivo compartilhado por duas oficinas é
 copiado separadamente para cada uma.
 
-Não existe rota HTTP que sirva arquivos: fotos não são expostas por URL
-previsível. Um link de leitura, quando existir, deverá exigir token da
-requisição ou link assinado (ponto em aberto documentado em docs/).
+Servir: ``GET /api/photos/{tenant_id}/{arquivo}`` (Bearer) usa
+``localizar_para_servir``; só entrega foto registrada para uma OS do tenant
+logado, sem confiar no path recebido.
 """
 import sqlite3
 from contextlib import closing, contextmanager
@@ -158,3 +158,32 @@ def permite_path(tenant_id, path):
         return bool(db.execute(
             'SELECT 1 FROM fotos WHERE tenant_id=? AND path IN (?,?) LIMIT 1',
             (tid, str(path), str(resolvido))).fetchone())
+
+
+def localizar_para_servir(tenant_id, arquivo):
+    """Caminho do arquivo a servir, ou None.
+
+    Só aceita um nome simples (sem separadores, ``..`` ou caminho absoluto),
+    resolvido dentro de IMG_DIR/<tenant_id>/ e registrado em ``fotos`` para
+    uma OS deste tenant. Nunca confia no path recebido.
+    """
+    try:
+        tid = validar_tenant(tenant_id)
+    except PermissionError:
+        return None
+    if (not isinstance(arquivo, str) or not arquivo or len(arquivo) > 255
+            or arquivo in ('.', '..') or '\x00' in arquivo
+            or any(ch in arquivo for ch in '/\:')):
+        return None
+    base = tenant_dir(tid)
+    try:
+        destino = (base / arquivo).resolve()
+    except (OSError, ValueError):
+        return None
+    if destino.parent != base or not destino.is_relative_to(base) or not destino.is_file():
+        return None
+    with _connect() as db:
+        achou = db.execute(
+            "SELECT 1 FROM fotos WHERE tenant_id=? AND os_numero<>'' AND path=? LIMIT 1",
+            (tid, str(destino))).fetchone()
+    return destino if achou else None

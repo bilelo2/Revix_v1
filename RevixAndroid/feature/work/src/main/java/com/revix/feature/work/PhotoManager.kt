@@ -33,6 +33,8 @@ class PhotoManager @Inject constructor(
     /** Usada em login com troca de oficina, logout e troca explícita. */
     fun clearAllFiles() {
         photosRoot().deleteRecursively()
+        // Cache de fotos remotas (visualizador) também é por oficina.
+        File(context.cacheDir, "photos").deleteRecursively()
     }
 
     fun deleteFile(path: String?) {

@@ -5,6 +5,7 @@ import { brl, cepMask, phoneMask, statuses, type Branding, type Item, type Order
 import { printOrder } from '../printOrder';
 import WhatsAppOrder from '../WhatsAppOrder';
 import Modal from './Modal';
+import PhotoGallery from './PhotoGallery';
 import { clearOrderDraft, plateMask, saveOrderDraft, validateOrder } from '../ux';
 
 export type SaveResult = { ok: true } | { ok: false; error?: string };
@@ -223,11 +224,12 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
         </div><div className="discount-summary"><span>Subtotal: {brl(sub)}</span><span>Desconto: − {brl(Math.min(discount, sub))}</span>
           <strong>Total da OS: {brl(finalTotal)}</strong></div></div>}
 
-        {data.numero && (can('os.write') || can('os.work')) && <div className="items-section">
+        {data.numero && (can('os.write') || can('os.work') || (data.fotos?.length || 0) > 0) && <div className="items-section">
           <div className="panel-title"><h3>Fotos técnicas</h3><span>{data.fotos?.length || 0} anexada(s)</span></div>
-          <label className="btn small">Anexar fotos<input type="file" accept="image/png,image/jpeg" multiple hidden disabled={photoBusy} onChange={e => void uploadPhotos(e)} /></label>
+          {(can('os.write') || can('os.work')) && <label className="btn small">Anexar fotos<input type="file" accept="image/png,image/jpeg" multiple hidden disabled={photoBusy} onChange={e => void uploadPhotos(e)} /></label>}
           {photoBusy && <small className="muted"> Enviando…</small>}
           {photoError && <small className="field-error">{photoError}</small>}
+          <PhotoGallery fotos={data.fotos || []} />
         </div>}
 
         {can('os.assign') && data.numero && <div className="assign-row"><label>Mecânico responsável<select value={mechanic} onChange={e => setMechanic(e.target.value)}>

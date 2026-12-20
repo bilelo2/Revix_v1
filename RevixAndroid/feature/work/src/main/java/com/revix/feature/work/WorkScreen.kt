@@ -1,6 +1,5 @@
 package com.revix.feature.work
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -20,17 +19,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.revix.core.common.StatusPalette
 import com.revix.core.database.LocalPhotoEntity
+import com.revix.core.database.photoPaths
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import com.revix.core.database.PendingOperationEntity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 
 private fun statusLabel(value: String) = when (value) {
     "EM EXECUÇÃO" -> "Em execução"
@@ -64,6 +67,15 @@ fun WorkScreen(
         it.status in setOf(PendingOperationEntity.STATUS_PENDENTE, PendingOperationEntity.STATUS_PROCESSANDO)
     }
     val current = order
+    val remotePhotos = remember(current?.fotos) { current?.photoPaths().orEmpty() }
+    val photoItems = remember(remotePhotos, photos) {
+        remotePhotos.map<String, PhotoItem> { PhotoItem.Remote(it) } +
+            photos.filter { !it.sent }.map { PhotoItem.Local(it.path, it.sent) }
+    }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    viewerIndex?.let { index ->
+        PhotoViewer(photoItems, index, viewModel.photoLoader, onClose = { viewerIndex = null })
+    }
     Scaffold(
         containerColor = c.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -73,15 +85,17 @@ fun WorkScreen(
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = c.inverseOnSurface) }
+                        BrandIcon(Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Revix", style = MaterialTheme.typography.titleLarge, color = c.inverseOnSurface)
-                            Text("DETALHES DA OS", style = MaterialTheme.typography.labelMedium, color = c.primary)
+                            Text("DETALHES DA OS", style = MaterialTheme.typography.labelMedium, color = c.inversePrimary)
                         }
                         IconButton(onClick = viewModel::refresh) {
                             Icon(Icons.Default.Refresh, "Atualizar OS", tint = c.inverseOnSurface)
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(c.primary))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(c.inversePrimary))
                 }
             }
         },
@@ -98,7 +112,7 @@ fun WorkScreen(
                         current?.let {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Surface(color = c.secondary, shape = MaterialTheme.shapes.medium) {
-                                    Icon(Icons.Default.Build, null, Modifier.padding(14.dp).size(28.dp), tint = c.primary)
+                                    Icon(Icons.Default.Build, null, Modifier.padding(14.dp).size(28.dp), tint = c.inversePrimary)
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(listOf(it.veicMarca, it.veicModelo).filter(String::isNotBlank).joinToString(" ").ifBlank { "Veículo" },
@@ -107,7 +121,7 @@ fun WorkScreen(
                                     Text(it.clienteNome.ifBlank { "Cliente não informado" }, color = c.inverseOnSurface, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            Text(statusLabel(it.status), color = c.primary, style = MaterialTheme.typography.labelLarge)
+                            StatusBadge(it.status)
                             Text("Defeito: ${it.defeito.ifBlank { "Não informado" }}", color = c.inverseOnSurface)
                             val extra = listOf(it.veicCor, it.veicKm.takeIf(String::isNotBlank)?.let { km -> "$km km" }.orEmpty()).filter(String::isNotBlank)
                             if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = c.inverseOnSurface, style = MaterialTheme.typography.bodySmall)
@@ -129,7 +143,7 @@ fun WorkScreen(
                             FilterChip(selected = state.status == option, onClick = { viewModel.onStatus(option) },
                                 enabled = !state.loading, label = { Text(statusLabel(option), maxLines = 1) },
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.inverseSurface,
-                                    selectedLabelColor = c.primary))
+                                    selectedLabelColor = c.inversePrimary))
                         }
                     }
                     Button(onClick = viewModel::saveWork, enabled = !state.loading && current != null && state.diagnostico.isNotBlank(),
@@ -158,7 +172,7 @@ fun WorkScreen(
                     }
                     Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${photos.count { it.sent }} foto(s) enviada(s) · ${photos.count { !it.sent }} não enviada(s)")
+                            Text("${remotePhotos.size} foto(s) enviada(s) · ${photos.count { !it.sent }} não enviada(s)")
                             Text("$pendingCount operação(ões) pendente(s)", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -189,48 +203,56 @@ fun WorkScreen(
                     }
                 }
             }
-            items(photos, key = { it.id }) { photo ->
-                val op = operations.find { it.id == photo.operationId }
-                val label = when {
-                    photo.sent -> "Foto enviada"
-                    op?.status == PendingOperationEntity.STATUS_ERRO -> "Falha no envio"
-                    op?.status == PendingOperationEntity.STATUS_CONFLITO -> "Conflito"
-                    else -> "Aguardando envio"
+            if (photoItems.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        photoItems.chunked(3).forEachIndexed { row, chunk ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                chunk.forEachIndexed { col, item ->
+                                    PhotoThumb(item, viewModel.photoLoader, Modifier.weight(1f)) { viewerIndex = row * 3 + col }
+                                }
+                                repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
                 }
-                PhotoRow(photo, label)
             }
         }
     }
 }
 
 @Composable
-private fun PhotoRow(photo: LocalPhotoEntity, label: String) {
+private fun PhotoThumb(item: PhotoItem, loader: PhotoLoader, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val bitmap by produceState<ImageBitmap?>(null, photo.path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                if (!File(photo.path).isFile) return@runCatching null
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(photo.path, bounds)
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
-                BitmapFactory.decodeFile(photo.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-            }.getOrNull()
+    val bitmap by rememberPhotoBitmap(item, loader, maxSide = 384)
+    Box(
+        modifier.aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(c.surfaceVariant).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        val image = bitmap
+        if (image != null) Image(image.asImageBitmap(), "Abrir foto em tela cheia", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text("Foto", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        if (item is PhotoItem.Local) {
+            Text(
+                "Não enviada", Modifier.align(Alignment.BottomStart).background(Color(0xCC111D32)).padding(horizontal = 6.dp, vertical = 2.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall,
+            )
         }
     }
-    Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val image = bitmap
-            if (image != null) Image(image, "Evidência fotográfica", Modifier.size(64.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
-            else Box(Modifier.size(64.dp).background(c.surfaceVariant, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                Text("Foto", style = MaterialTheme.typography.labelSmall)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.titleMedium, color = if (photo.sent) c.tertiary else c.onSurface)
-                if (image == null) Text("Miniatura indisponível", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            }
-            if (photo.sent) Icon(Icons.Default.Check, "Enviada", tint = c.tertiary)
-        }
+}
+
+@Composable
+private fun StatusBadge(status: String) {
+    val colors = StatusPalette.of(status)
+    Surface(color = Color(colors.background), shape = MaterialTheme.shapes.small) {
+        Text(statusLabel(status).uppercase().ifBlank { "SEM STATUS" }, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            color = Color(colors.content), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
     }
+}
+
+@Composable
+private fun BrandIcon(modifier: Modifier) {
+    val context = LocalContext.current
+    val id = remember { context.resources.getIdentifier("ic_rx", "drawable", context.packageName) }
+    if (id != 0) Image(painterResource(id), null, modifier)
 }

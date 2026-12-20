@@ -8,37 +8,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val IndustrialColors = lightColorScheme(
-    primary = RevixColors.Amber,
-    onPrimary = RevixColors.Graphite,
-    primaryContainer = Color(0xFFFFE8CE),
-    onPrimaryContainer = Color(0xFF713A00),
-    secondary = RevixColors.Steel,
+private val RevixLightColors = lightColorScheme(
+    primary = RevixColors.Primary,
+    onPrimary = RevixColors.White,
+    primaryContainer = RevixColors.PrimarySoft,
+    onPrimaryContainer = RevixColors.PrimaryDark,
+    inversePrimary = RevixColors.Accent,
+    secondary = RevixColors.NavyActive,
     onSecondary = RevixColors.White,
-    secondaryContainer = Color(0xFFE3E8EF),
-    onSecondaryContainer = RevixColors.Graphite,
+    secondaryContainer = RevixColors.PrimarySoft,
+    onSecondaryContainer = RevixColors.PrimaryOnSoft,
     tertiary = RevixColors.Success,
-    background = RevixColors.Ice,
-    onBackground = RevixColors.Graphite,
+    background = RevixColors.Background,
+    onBackground = RevixColors.Ink,
     surface = RevixColors.White,
-    onSurface = RevixColors.Graphite,
-    surfaceVariant = Color(0xFFE3E8EF),
+    onSurface = RevixColors.Ink,
+    surfaceVariant = RevixColors.SurfaceAlt,
     onSurfaceVariant = RevixColors.Muted,
+    surfaceTint = Color.Transparent,
     outline = RevixColors.Line,
-    inverseSurface = RevixColors.Graphite,
+    outlineVariant = RevixColors.LineSoft,
+    inverseSurface = RevixColors.Navy,
     inverseOnSurface = RevixColors.White,
-    error = Color(0xFFB3261E),
+    error = RevixColors.Danger,
+    onError = RevixColors.White,
+    errorContainer = RevixColors.DangerBg,
+    onErrorContainer = RevixColors.Danger,
 )
 
 @Composable
 fun RevixTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = IndustrialColors,
+        colorScheme = RevixLightColors,
         typography = RevixTypography,
         shapes = Shapes(
-            small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(12.dp),
-            large = RoundedCornerShape(18.dp),
+            extraSmall = RoundedCornerShape(7.dp),
+            small = RoundedCornerShape(9.dp),
+            medium = RoundedCornerShape(11.dp),
+            large = RoundedCornerShape(13.dp),
+            extraLarge = RoundedCornerShape(17.dp),
         ),
         content = content,
     )

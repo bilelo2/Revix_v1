@@ -30,6 +30,7 @@ data class WorkUiState(
 class WorkViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: WorkRepository,
+    val photoLoader: PhotoLoader,
     private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 

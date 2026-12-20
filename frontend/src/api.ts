@@ -184,6 +184,37 @@ async function request<T>(path: string, options: RequestInit = {}, allowRefresh 
   }
 }
 
+// GET autenticado de um binário (ex.: foto). Reusa token, apiOrigin e o refresh único em 401.
+export async function apiBlob(path: string): Promise<Blob> {
+  if (import.meta.env.PROD && !apiOrigin) throw new ApiError(0, 'VITE_API_BASE_URL não configurada neste build.', path);
+  const run = async (headers: Record<string, string>) => {
+    let response: Response;
+    try { response = await fetch(API_BASE + path, { method: 'GET', headers }); }
+    catch { throw new ApiError(0, 'Não foi possível conectar à API.', path); }
+    if (!response.ok) throw new ApiError(response.status, response.status === 404 ? 'Foto não encontrada.' : `Erro ao carregar (${response.status}).`, path);
+    return response.blob();
+  };
+  const headers = buildHeaders(path, {}, 'GET');
+  try {
+    return await run(headers);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    const fresh = await refreshAccessToken();
+    if (!fresh) { notifySessionExpired(); throw error; }
+    headers['Authorization'] = 'Bearer ' + fresh;
+    try { return await run(headers); }
+    catch (retryError) {
+      if (retryError instanceof ApiError && retryError.status === 401) notifySessionExpired();
+      throw retryError;
+    }
+  }
+}
+
+// Identificador de foto "<tenant>/<arquivo>" -> rota autenticada do backend.
+export const photoPath = (id: string): string =>
+  '/photos/' + id.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+export const fetchPhoto = (id: string): Promise<Blob> => apiBlob(photoPath(id));
+
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   return request<T>(path, options);
 }

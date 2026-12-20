@@ -72,3 +72,22 @@ label{font-size:12px}.btn.small{font-size:12px}.online{color:#3d6a4e}.person .bt
   .orders-table .clip{max-width:58vw;text-align:right}
   .orders-table td[data-label="Cliente"]>*{text-align:right}
 }
+
+/* Fotos da OS: grade de miniaturas e visualizador */
+.photo-grid{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.photo-thumb{width:100%;aspect-ratio:1;border:1px solid #dce3ec;border-radius:10px;overflow:hidden;padding:0;background:#f1f4f9;display:grid;place-items:center}
+.photo-thumb:hover{border-color:#3159cf}.photo-thumb:focus-visible{outline:2px solid #3159cf;outline-offset:2px}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.auth-img-state{font-size:11px;color:#8792a4;padding:6px;text-align:center}.auth-img-state.error{color:#b83f3f}
+.modal.photo-viewer{width:min(1100px,100%);height:min(92vh,100%)}
+.photo-actions{display:flex;align-items:center;gap:10px}
+.photo-stage{position:relative;flex:1;min-height:0;background:#0d1626;display:flex;align-items:center;justify-content:center;overflow:auto}
+.photo-zoom{border:0;background:transparent;padding:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;cursor:zoom-in;color:#cddbf3}
+.photo-zoom.zoomed{cursor:zoom-out;display:block;overflow:auto}
+.photo-zoom .photo-full{max-width:100%;max-height:100%;object-fit:contain}
+.photo-zoom.zoomed .photo-full{max-width:none;max-height:none;width:180%}
+.photo-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;border:0;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;background:#ffffffd9;color:#1c273b}
+.photo-nav:hover{background:#fff}.photo-nav.prev{left:12px}.photo-nav.next{right:12px}
+.login-brand img.login-logo{width:min(360px,100%);height:auto;object-fit:contain;margin-bottom:8px}
+.brand img{border-radius:8px}
+@media(max-width:770px){.login-brand img.login-logo{display:block;width:200px;margin:0 0 10px}}

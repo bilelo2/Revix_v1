@@ -20,4 +20,5 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.activity.compose)
     implementation(libs.gson)
+    implementation(libs.okhttp)
 }
