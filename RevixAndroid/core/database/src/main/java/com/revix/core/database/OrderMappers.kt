@@ -16,6 +16,7 @@ fun OrderItem.toEntity(tenant: String) = OrderEntity(
     diagnostico = diagnostico,
     versao = versao,
     responsavelId = responsavelId,
+    fotos = fotos.toPhotoBlob(),
 )
 
 fun TechnicalOrder.toEntity(tenant: String) = OrderEntity(

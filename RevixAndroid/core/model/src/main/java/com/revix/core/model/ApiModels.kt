@@ -63,6 +63,7 @@ data class OrderItem(
     val versao: Int = 0,
     @SerializedName("responsavel_id") val responsavelId: Int? = null,
     @SerializedName("cliente_documento") val clienteDocumento: String? = null,
+    val fotos: List<String> = emptyList(),
 )
 
 /** Envelope canonico de GET /api/orders — nunca um array solto. */
