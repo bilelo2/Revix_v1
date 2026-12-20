@@ -9,6 +9,17 @@ val apiProducao = (project.findProperty("REVIX_API_BASE_URL") as? String)
 val apiHomolog = (project.findProperty("REVIX_API_BASE_URL_HOMOLOG") as? String)
     ?: "https://homolog.revix.example.invalid"
 
+// Impede publicar APK/AAB de produção apontando para URL de exemplo.
+gradle.taskGraph.whenReady {
+    val producaoRelease = allTasks.any {
+        it.project == project && it.name.contains("ProducaoRelease", ignoreCase = true) &&
+            (it.name.startsWith("assemble") || it.name.startsWith("bundle"))
+    }
+    if (producaoRelease && apiProducao.contains(".invalid")) {
+        throw GradleException("REVIX_API_BASE_URL aponta para URL de exemplo (.invalid). Configure a URL real do backend.")
+    }
+}
+
 android {
     namespace = "com.revix.app"
 

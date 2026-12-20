@@ -3,6 +3,11 @@ plugins {
     id("revix.android.hilt")
 }
 
+ksp {
+    // Esquemas versionados: base para escrever migrações reais do Room.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     testOptions {
         unitTests.isIncludeAndroidResources = true

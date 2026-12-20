@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LocalPhotoEntity::class,
     ],
     version = 2,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class RevixDatabase : RoomDatabase() {
     abstract fun orderDao(): OrderDao
