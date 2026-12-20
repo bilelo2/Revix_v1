@@ -41,7 +41,6 @@ export default function AppAutenticado() {
   const [recoveryCode, setRecoveryCode] = useState(''), [recoveryPassword, setRecoveryPassword] = useState(''), [recoveryMessage, setRecoveryMessage] = useState('');
   const [passwords, setPasswords] = useState({ old_password: '', new_password: '' });
   const [newEntry, setNewEntry] = useState(blankEntry), [newPayment, setNewPayment] = useState(blankPayment);
-  const [backupFiles, setBackupFiles] = useState<{ arquivo: string; tamanho: number; modificado_utc: string }[]>([]);
   const [newPerson, setNewPerson] = useState(blankPerson);
   const activeSlugRef = useRef<string | null>(null);
   const generationRef = useRef(0); // invalida respostas em voo da oficina anterior
@@ -58,7 +57,7 @@ export default function AppAutenticado() {
     setOrders([]); setAllOrders([]); setAllOrdersTotal(0); setOrdersTruncated(false);
     setOrdersTotal(0); setOrdersLimit(50); setOrdersOffset(0);
     setEntries([]); setPayments([]); setSummary({}); setPeople([]); setEvents([]);
-    setBackupFiles([]); setQueryInput(''); setQuery(''); setFilter('TODAS'); setEditing(null); setShowOrder(false);
+    setQueryInput(''); setQuery(''); setFilter('TODAS'); setEditing(null); setShowOrder(false);
     setNewEntry(blankEntry()); setNewPayment(blankPayment()); setNewPerson(blankPerson());
     setPage('dashboard'); setMenu(false); setToast('');
     setLoginFlags({ needsSetup: false, platformMode: false, recovery: false, slugEdited: false });
@@ -229,13 +228,6 @@ export default function AppAutenticado() {
 
   const selectPage = (nextPage: string) => {
     setPage(nextPage); setMenu(false); setError('');
-    if (nextPage === 'audit' && can('backup')) {
-      const generation = generationRef.current, slug = activeSlugRef.current;
-      const current = () => isCurrent(generation, slug);
-      api<{ arquivo: string; tamanho: number; modificado_utc: string }[]>('/admin/backups')
-        .then(rows => { if (current()) setBackupFiles(rows); })
-        .catch(e => { if (current()) handleError(e); });
-    }
   };
 
   // Mesmo se /tenant/branding falhar, a identidade da oficina vem do próprio login.
@@ -268,14 +260,12 @@ export default function AppAutenticado() {
         onNew={() => { setEditing({ ...emptyOrder }); setShowOrder(true); }}
         onOpen={o => { setEditing(o); setShowOrder(true); }}
         onDelete={numero => void action(() => del('/orders/' + numero), 'OS excluída')} />}
-      {page === 'finance' && can('finance.read') && <Finance summary={summary} entries={entries} payments={payments}
+      {page === 'finance' && can('finance.read') && <Finance isAdmin={tokenUser.role === 'administrador'} summary={summary} entries={entries} payments={payments}
         orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} can={can} newEntry={newEntry} setNewEntry={setNewEntry}
         newPayment={newPayment} setNewPayment={setNewPayment} action={action} />}
       {page === 'users' && tokenUser.role === 'administrador' && <UsersPage people={people} newPerson={newPerson}
         setNewPerson={setNewPerson} action={action} notify={notify} onError={handleError} />}
-      {page === 'audit' && can('backup') && <Audit backupFiles={backupFiles} events={events}
-        isCurrent={() => isCurrent(generationRef.current, activeSlugRef.current)} onError={handleError}
-        onClearError={() => setError('')} onNotify={notify} onBackups={setBackupFiles} />}
+      {page === 'audit' && can('backup') && <Audit events={events} />}
       {page === 'tenants' && tokenUser.is_platform && <PlatformTenants isPlatform={!!tokenUser.is_platform}
         onError={handleError} onNotify={notify} />}
     </Shell>

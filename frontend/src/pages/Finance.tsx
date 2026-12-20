@@ -9,7 +9,8 @@ import { Kpi } from '../components/ui';
 type EntryForm = { tipo: string; categoria: string; descricao: string; valor: number; data: string };
 type PaymentForm = { numero_os: string; valor: number; metodo: string; data: string };
 
-export default function Finance({ summary, entries, payments, orders, total, truncated, can, newEntry, setNewEntry, newPayment, setNewPayment, action }: {
+export default function Finance({ isAdmin, summary, entries, payments, orders, total, truncated, can, newEntry, setNewEntry, newPayment, setNewPayment, action }: {
+  isAdmin: boolean;
   summary: Record<string, number>;
   entries: any[];
   payments: any[];
@@ -25,7 +26,7 @@ export default function Finance({ summary, entries, payments, orders, total, tru
 }) {
   return <>
     {truncated && <div className="alert">Seleção de OS parcial: {orders.length} de {total} ordens carregadas. Para receber uma OS não listada, informe o número diretamente no formulário.</div>}
-    <FinanceIntegrations />
+    {isAdmin && <FinanceIntegrations />}
     <FinanceAgenda canWrite={can('finance.write')} />
     <div className="page-heading"><div><div className="eyebrow">CONTROLE FINANCEIRO</div>
       <h1>Financeiro</h1><p>Recebimentos de OS e movimentações do caixa.</p></div></div>

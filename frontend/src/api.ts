@@ -135,6 +135,7 @@ function buildHeaders(path: string, options: RequestInit, method: string): Recor
 
 async function attempt<T>(path: string, options: RequestInit, headers: Record<string, string>): Promise<T> {
   let response: Response;
+  if (import.meta.env.PROD && !apiOrigin) throw new ApiError(0, 'VITE_API_BASE_URL não configurada neste build. Defina a URL pública do Railway na Vercel e publique novamente.', path);
   try {
     response = await fetch(API_BASE + path, { ...options, headers });
   } catch {
