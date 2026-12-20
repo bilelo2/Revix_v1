@@ -1,6 +1,7 @@
 package com.revix.core.network
 
 import com.revix.core.model.ChangePasswordRequest
+import com.revix.core.model.OrderItem
 import com.revix.core.model.LoginRequest
 import com.revix.core.model.LogoutRequest
 import com.revix.core.model.OkResponse
@@ -45,6 +46,9 @@ interface ApiService {
         @Query("q") query: String? = null,
         @Query("status") status: String? = null,
     ): OrdersPage
+
+    @GET("api/orders/{numero}")
+    suspend fun order(@Path("numero") numero: String): OrderItem
 
     @GET("api/orders/{numero}/technical")
     suspend fun technical(@Path("numero") numero: String): TechnicalOrder

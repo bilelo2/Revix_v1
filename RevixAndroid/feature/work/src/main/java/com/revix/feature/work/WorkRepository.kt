@@ -1,6 +1,7 @@
 package com.revix.feature.work
 
 import android.net.Uri
+import com.revix.core.network.orderDetail
 import com.google.gson.Gson
 import com.revix.core.common.AppDispatchers
 import com.revix.core.database.LocalDataStore
@@ -50,7 +51,7 @@ class WorkRepository @Inject constructor(
     suspend fun refreshTechnical(numero: String): Result<OrderEntity> = withContext(dispatchers.io) {
         runCatching {
             val tenant = requireTenant()
-            val entity = safeApiCall { api.technical(numero) }.toEntity(tenant)
+            val entity = safeApiCall { api.orderDetail(numero, session.snapshot()?.user?.role) }.toEntity(tenant)
             store.database.orderDao().upsert(entity)
             entity
         }
@@ -133,7 +134,7 @@ class WorkRepository @Inject constructor(
                 .filter { it.status == PendingOperationEntity.STATUS_CONFLITO }
             if (conflicts.isEmpty()) return@runCatching
 
-            val fresh = safeApiCall { api.technical(numero) }.toEntity(tenant)
+            val fresh = safeApiCall { api.orderDetail(numero, session.snapshot()?.user?.role) }.toEntity(tenant)
             store.database.orderDao().upsert(fresh)
             val now = System.currentTimeMillis()
             conflicts.forEach { old ->

@@ -1,6 +1,7 @@
 package com.revix.feature.sync
 
 import android.content.Context
+import com.revix.core.network.orderDetail
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -156,7 +157,7 @@ class SyncWorker @AssistedInject constructor(
 
     /** Falha ao reler a OS não invalida a escrita já confirmada. */
     private suspend fun refreshTechnical(numero: String, tenant: String) {
-        runCatching { safeApiCall { api.technical(numero) } }
+        runCatching { safeApiCall { api.orderDetail(numero, session.snapshot()?.user?.role) } }
             .onSuccess { store.database.orderDao().upsert(it.toEntity(tenant)) }
     }
 

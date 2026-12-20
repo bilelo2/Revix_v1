@@ -176,6 +176,7 @@ class InterceptorContractTest {
         override suspend fun logout(body: LogoutRequest): OkResponse = unsupported()
         override suspend fun changePassword(body: ChangePasswordRequest): OkResponse = unsupported()
         override suspend fun orders(limit: Int, offset: Int, query: String?, status: String?): OrdersPage = unsupported()
+        override suspend fun order(numero: String): com.revix.core.model.OrderItem = unsupported()
         override suspend fun technical(numero: String): TechnicalOrder = unsupported()
         override suspend fun updateWork(numero: String, idempotencyKey: String, body: WorkRequest): OkResponse = unsupported()
         override suspend fun uploadPhotos(numero: String, files: List<MultipartBody.Part>): PhotoUploadResponse = unsupported()

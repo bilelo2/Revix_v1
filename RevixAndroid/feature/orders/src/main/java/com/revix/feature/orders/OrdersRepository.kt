@@ -1,6 +1,7 @@
 package com.revix.feature.orders
 
 import com.revix.core.common.AppDispatchers
+import com.revix.core.network.orderDetail
 import com.revix.core.database.LocalDataStore
 import com.revix.core.database.OrderEntity
 import com.revix.core.database.toEntity
@@ -65,7 +66,7 @@ class OrdersRepository @Inject constructor(
     suspend fun technical(numero: String): Result<OrderEntity> = withContext(dispatchers.io) {
         runCatching {
             val tenant = requireTenant()
-            val detail = safeApiCall { api.technical(numero) }
+            val detail = safeApiCall { api.orderDetail(numero, session.snapshot()?.user?.role) }
             val entity = detail.toEntity(tenant)
             store.database.orderDao().upsert(entity)
             entity

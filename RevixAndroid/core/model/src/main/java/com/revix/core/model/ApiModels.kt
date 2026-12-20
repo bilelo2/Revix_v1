@@ -58,6 +58,8 @@ data class OrderItem(
     @SerializedName("veic_modelo") val veicModelo: String = "",
     @SerializedName("veic_placa") val veicPlaca: String = "",
     @SerializedName("cliente_nome") val clienteNome: String = "",
+    @SerializedName("veic_cor") val veicCor: String = "",
+    @SerializedName("veic_km") val veicKm: String = "",
     val defeito: String = "",
     val diagnostico: String = "",
     val versao: Int = 0,
