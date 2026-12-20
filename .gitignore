@@ -187,3 +187,14 @@ frontend/tsconfig.tsbuildinfo
 # Certificado A1: configuração local (somente cert_path; nunca a senha).
 # O modelo versionado é backend/nfse_local.EXEMPLO.json.
 /backend/nfse_local.json
+# Segredos e binarios (adicionado na limpeza de historico)
+*.pfx
+*.p12
+*.jks
+*.keystore
+key.properties
+.env.*
+!.env.example
+*.pem
+*.db
+nfse_local.json
