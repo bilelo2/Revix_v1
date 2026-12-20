@@ -81,10 +81,12 @@ class PhotoManager @Inject constructor(
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         val sample = max(1, ceil(max(bounds.outWidth, bounds.outHeight) / 4000f).toInt())
-        val bitmap = BitmapFactory.decodeFile(
+        val decoded = BitmapFactory.decodeFile(
             source.path,
             BitmapFactory.Options().apply { inSampleSize = sample },
         ) ?: return null
+        // A recompressão descarta o EXIF: aplica a orientação antes, senão a foto fica deitada.
+        val bitmap = ExifOrientation.apply(decoded, source.path)
 
         val dir = File(photosRoot(), "${safe(tenant)}/${safe(numero)}")
         dir.mkdirs()

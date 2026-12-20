@@ -120,6 +120,7 @@ class PhotoLoader @Inject constructor(
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?.let { ExifOrientation.apply(it, file.path) }
     }.getOrNull()
 
     private companion object {
