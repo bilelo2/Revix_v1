@@ -1,5 +1,5 @@
 """Revix ERP HTTP API. Runs existing domain/business services with token-based ACLs."""
-import os, sys, uuid, hmac, json, time
+import os, sys, uuid, hmac, json, time, hashlib
 from pathlib import Path
 from urllib.parse import urlsplit
 from contextlib import asynccontextmanager
@@ -7,15 +7,16 @@ from typing import Any, Literal
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE / 'legacy'))
-from fastapi import FastAPI, Header, HTTPException, Depends, Request, UploadFile, File
+from fastapi import FastAPI, Header, HTTPException, Depends, Request, UploadFile, File, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse, Response
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from config import AUTH_DB_PATH, DEFAULT_TENANT_SLUG
 from security.store import (Store, permissions_for, GENERIC_LOGIN_ERROR,
                             SESSION_SECONDS)
 from database import services as svc
+from utils.erros import NaoEncontrado
 from modules.os_helpers import normalize_status, STATUS_OPTIONS
 from utils import photos as fotos_utils
 from backup_manager import (backup_global, list_global_backups,
@@ -40,7 +41,8 @@ portal.instalar_filtro_logs()
 origins = os.getenv('BG_CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(',')
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
                    allow_methods=['GET','POST','PUT','PATCH','DELETE'],
-                   allow_headers=['Authorization','Content-Type','Idempotency-Key'])
+                   allow_headers=['Authorization','Content-Type','Idempotency-Key'],
+                   expose_headers=['X-Total-Count'])
 
 
 @app.middleware('http')
@@ -123,6 +125,9 @@ app.router.route_class = IdempotencyRoute
 async def value_error_handler(request, exc):
     from fastapi.responses import JSONResponse
     return JSONResponse(status_code=422, content={'detail':str(exc)})
+@app.exception_handler(NaoEncontrado)
+async def nao_encontrado_handler(request, exc):
+    return JSONResponse(status_code=404, content={'detail':str(exc)})
 @app.exception_handler(PermissionError)
 async def permission_error_handler(request, exc):
     from fastapi.responses import JSONResponse
@@ -246,36 +251,42 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=20, max_length=512)
 class LogoutRequest(BaseModel):
     refresh_token: str|None = None
+# Limites de tamanho (422 ao exceder): textos curtos 200, textos longos 5000,
+# no máximo 200 itens por lista da OS.
+T200=Field(default='', max_length=200)
 class Order(BaseModel):
-    numero:str|None=None
+    numero:str|None=Field(default=None, max_length=20)
     versao:int|None=None
-    status:str='ORÇAMENTO'
-    data:str|None=None
-    cliente_nome:str
-    cliente_documento:str=''
-    cliente_tel:str=''
-    cliente_cep:str=''
-    cliente_num:str=''
-    cliente_bairro:str=''
-    cliente_rua:str=''
-    cliente_cidade:str=''
-    cliente_uf:str=''
-    veic_marca:str=''
-    veic_modelo:str=''
-    veic_placa:str=''
-    veic_cor:str=''
-    veic_km:str=''
-    defeito:str=''
-    diagnostico:str=''
-    previsao:str=''
-    observacoes:str=''
-    pecas_lista:list[dict[str,Any]]=Field(default_factory=list)
-    servicos_lista:list[dict[str,Any]]=Field(default_factory=list)
+    status:str=Field(default='ORÇAMENTO', max_length=40)
+    data:str|None=Field(default=None, max_length=20)
+    cliente_nome:str=Field(max_length=200)
+    cliente_documento:str=Field(default='', max_length=30)
+    cliente_tel:str=Field(default='', max_length=40)
+    cliente_cep:str=Field(default='', max_length=20)
+    cliente_num:str=Field(default='', max_length=20)
+    cliente_bairro:str=T200
+    cliente_rua:str=T200
+    cliente_cidade:str=T200
+    cliente_uf:str=Field(default='', max_length=20)
+    veic_marca:str=T200
+    veic_modelo:str=T200
+    veic_placa:str=Field(default='', max_length=20)
+    veic_cor:str=Field(default='', max_length=60)
+    veic_km:str=Field(default='', max_length=20)
+    defeito:str=Field(default='', max_length=5000)
+    diagnostico:str=Field(default='', max_length=5000)
+    previsao:str=Field(default='', max_length=200)
+    observacoes:str=Field(default='', max_length=5000)
+    pecas_lista:list[dict[str,Any]]=Field(default_factory=list, max_length=200)
+    servicos_lista:list[dict[str,Any]]=Field(default_factory=list, max_length=200)
     # Campos calculados/submetidos pelo frontend são ignorados (extra padrão),
     # mas estes dois precisam ser aceitos para persistir o desconto da OS.
     desconto_tipo:Literal['valor','percentual']='valor'
     desconto_valor:float=Field(default=0, ge=0)
-    fotos:list[str]=Field(default_factory=list)
+    fotos:list[str]=Field(default_factory=list, max_length=20)
+class OrderUpdate(Order):
+    """PUT parcial: só os campos enviados mudam; o resto é preservado."""
+    cliente_nome:str|None=Field(default=None, max_length=200)
 class Work(BaseModel):
     diagnostico:str
     status:str
@@ -284,17 +295,17 @@ class Assignment(BaseModel):
     responsavel_id:int|None
     versao:int
 class Payment(BaseModel):
-    numero_os:str
-    valor:float=Field(gt=0)
-    data:str
-    metodo:str
-    chave:str|None=None
+    numero_os:str=Field(max_length=20)
+    valor:float=Field(gt=0, le=1e9)
+    data:str=Field(max_length=20)
+    metodo:str=Field(max_length=30)
+    chave:str|None=Field(default=None, max_length=64)
 class Entry(BaseModel):
-    tipo:str
-    categoria:str
-    descricao:str=''
-    valor:float=Field(gt=0)
-    data:str
+    tipo:str=Field(max_length=20)
+    categoria:str=Field(max_length=60)
+    descricao:str=Field(default='', max_length=2000)
+    valor:float=Field(gt=0, le=1e9)
+    data:str=Field(max_length=20)
 class NewUser(BaseModel):
     username:str
     name:str
@@ -308,6 +319,8 @@ class UserUpdate(BaseModel):
     email:str=""
 class ResetPassword(BaseModel):
     password:str
+    # Obrigatória quando o administrador redefine a PRÓPRIA senha.
+    old_password:str|None=None
 class RecoveryRequest(BaseModel):
     username:str
 class RecoveryConfirm(BaseModel):
@@ -427,6 +440,8 @@ def _param_int(request:Request, nome:str, padrao:int):
 def _lista_orders(u):
     tid=u['tenant_id']
     rows=svc.listar_ordens_servico(tid, _token(u))
+    if u['role']=='mecanico':
+        return rows  # papel técnico nunca recebe CPF/CNPJ do cliente
     return [{**row,'cliente_documento':fiscal.get_document(tid,row['numero'])} for row in rows]
 
 
@@ -481,10 +496,20 @@ def save_order(body:Order,u=Depends(tenant_user('os.write'))):
     fiscal.set_document(tid,saved['numero'],doc)
     return {**saved,'cliente_documento':doc}
 @app.put('/api/orders/{numero}')
-def update_order(numero:str,body:Order,u=Depends(tenant_user('os.write'))):
+def update_order(numero:str,body:OrderUpdate,u=Depends(tenant_user('os.write'))):
     tid=u['tenant_id']
-    payload=body.model_dump(exclude_none=True);payload['numero']=numero
-    doc=fiscal.validate_document(payload.pop('cliente_documento',''))
+    atual=svc.obter_os(tid,numero,_token(u))  # 404 se a OS não existir
+    enviados=body.model_dump(exclude_unset=True,exclude_none=True)
+    payload={k:v for k,v in atual.items() if k in Order.model_fields and k!='versao'}
+    payload.update(enviados)
+    payload['numero']=numero
+    payload['versao']=enviados.get('versao')
+    if 'cliente_documento' in enviados:
+        doc=fiscal.validate_document(enviados['cliente_documento'])
+        payload.pop('cliente_documento',None)
+    else:
+        doc=fiscal.get_document(tid,numero)
+        payload.pop('cliente_documento',None)
     saved=svc.salvar_ou_atualizar_os(tid,payload,_token(u))
     fiscal.set_document(tid,saved['numero'],doc)
     return {**saved,'cliente_documento':doc}
@@ -562,11 +587,15 @@ async def order_photos(numero:str, files:list[UploadFile]=File(...),
         permission='os.write' if 'os.write' in permitido else 'os.work'
         caminhos=fotos_utils.save_photos(tid,uploads,{},_token(u),
                                          os_numero=numero,permission=permission)
+    except NaoEncontrado:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    return {'numero':numero, 'fotos':caminhos, 'total':len(caminhos)}
+    svc.registrar_evento(tid,u,'foto_anexada',numero)
+    publicos=[svc.publico_foto(c) for c in caminhos]
+    return {'numero':numero, 'fotos':publicos, 'total':len(publicos)}
 
 
 @app.get('/api/cep/{cep}')
@@ -655,10 +684,13 @@ def portal_criar_link(body:PortalLinkCreate, request:Request,
     try:
         link = portal.criar_link(tid, body.tipo, body.os_id, body.placa or '',
                                  u['id'], body.substituir_id)
+    except NaoEncontrado:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    svc.registrar_evento(tid,u,'portal_link_criado',link['id'])
     # O texto claro existe apenas nesta resposta e no QR do PDF; o banco
     # guarda somente o SHA-256.
     try:
@@ -684,6 +716,7 @@ def portal_listar_links(u=Depends(tenant_user('os.write'))):
 def portal_revogar_link(link_id:int, u=Depends(tenant_user('os.write'))):
     if not portal.revogar_link(u['tenant_id'], link_id):
         raise HTTPException(status_code=404, detail='Link não encontrado.')
+    svc.registrar_evento(u['tenant_id'],u,'portal_link_revogado',link_id)
     return {'ok': True}
 
 
@@ -728,7 +761,13 @@ def payments(u=Depends(tenant_user('finance.read'))):
     return svc.listar_recebimentos(u['tenant_id'],_token(u))
 @app.post('/api/finance/payments')
 def add_payment(body:Payment,u=Depends(tenant_user('finance.write'))):
-    return {'id':svc.registrar_recebimento(u['tenant_id'],body.numero_os,body.valor,body.data,body.metodo,body.chave or str(uuid.uuid4()),_token(u))}
+    chave=body.chave
+    if not chave:
+        # Sem chave do cliente: deduplica (os, valor, data, forma) numa janela
+        # de 30 s, para duplo clique/reenvio não lançar o pagamento duas vezes.
+        base='%s|%s|%s|%s|%d'%(body.numero_os,body.valor,body.data,body.metodo,int(time.time()//30))
+        chave='auto-'+hashlib.sha256(base.encode('utf-8')).hexdigest()[:40]
+    return {'id':svc.registrar_recebimento(u['tenant_id'],body.numero_os,body.valor,body.data,body.metodo,chave,_token(u))}
 @app.get('/api/users')
 def users(u=Depends(tenant_user('usuarios'))):return store.list_users(_token(u))
 @app.post('/api/users')
@@ -743,7 +782,7 @@ def create_recovery_key(uid:int,u=Depends(tenant_user('usuarios'))):
 
 @app.post('/api/users/{uid}/reset-password')
 def reset_user_password(uid:int,body:ResetPassword,u=Depends(tenant_user('usuarios'))):
-    store.reset_password(_token(u),uid,body.password);return {'ok':True}
+    store.reset_password(_token(u),uid,body.password,body.old_password);return {'ok':True}
 # Backups globais incluem TODAS as oficinas: apenas administrador da plataforma.
 @app.get('/api/admin/backups')
 def backups(u=Depends(global_backup_user())):
@@ -762,8 +801,11 @@ def events(u=Depends(tenant_user('backup'))):
 
 
 @app.get('/api/audit/access')
-def access_log(u=Depends(tenant_user('backup'))):
-    return store.audit_log(_token(u))
+def access_log(response:Response, limit:int=Query(default=100, ge=1, le=1000),
+               offset:int=Query(default=0, ge=0), u=Depends(tenant_user('backup'))):
+    """Lista paginada (padrão 100, máx. 1000). Total em ``X-Total-Count``."""
+    response.headers['X-Total-Count']=str(store.audit_total(_token(u)))
+    return store.audit_log(_token(u),limit,offset)
 
 
 @app.get('/api/vehicles/brands')
@@ -826,16 +868,16 @@ def _fipe_get(path: str):
 
 # Agenda de contas a pagar: isolada do livro-caixa para evitar lançamentos duplicados.
 class AgendaConta(BaseModel):
-    descricao: str
-    favorecido: str = ''
-    categoria: str = 'Outros'
-    valor: float = Field(gt=0)
-    vencimento: str
-    codigo_barras: str = ''
-    observacoes: str = ''
+    descricao: str = Field(max_length=180)
+    favorecido: str = Field(default='', max_length=180)
+    categoria: str = Field(default='Outros', max_length=80)
+    valor: float = Field(gt=0, le=1e9)
+    vencimento: str = Field(max_length=20)
+    codigo_barras: str = Field(default='', max_length=100)
+    observacoes: str = Field(default='', max_length=1000)
 
 class AgendaBaixa(BaseModel):
-    data_pagamento: str
+    data_pagamento: str = Field(max_length=20)
 
 @app.get('/api/finance/agenda')
 def agenda_list(u=Depends(tenant_user('finance.read'))):
@@ -847,19 +889,27 @@ def agenda_alerts(u=Depends(tenant_user('finance.read'))):
 
 @app.post('/api/finance/agenda')
 def agenda_create(body: AgendaConta,u=Depends(tenant_user('finance.write'))):
-    return agenda.create_conta(u['tenant_id'],body)
+    r=agenda.create_conta(u['tenant_id'],body)
+    svc.registrar_evento(u['tenant_id'],u,'agenda_criada',r['id'])
+    return r
 
 @app.put('/api/finance/agenda/{conta_id}')
 def agenda_update(conta_id: int, body: AgendaConta,u=Depends(tenant_user('finance.write'))):
-    return agenda.update_conta(u['tenant_id'],conta_id,body)
+    r=agenda.update_conta(u['tenant_id'],conta_id,body)
+    svc.registrar_evento(u['tenant_id'],u,'agenda_editada',conta_id)
+    return r
 
 @app.post('/api/finance/agenda/{conta_id}/pay')
 def agenda_pay(conta_id: int, body: AgendaBaixa,u=Depends(tenant_user('finance.write'))):
-    return agenda.mark_paid(u['tenant_id'],conta_id,body.data_pagamento)
+    r=agenda.mark_paid(u['tenant_id'],conta_id,body.data_pagamento)
+    svc.registrar_evento(u['tenant_id'],u,'agenda_paga',conta_id)
+    return r
 
 @app.delete('/api/finance/agenda/{conta_id}')
 def agenda_delete(conta_id: int,u=Depends(tenant_user('finance.write'))):
-    return agenda.delete_conta(u['tenant_id'],conta_id)
+    r=agenda.delete_conta(u['tenant_id'],conta_id)
+    svc.registrar_evento(u['tenant_id'],u,'agenda_excluida',conta_id)
+    return r
 
 
 # Patch 05: simulador fiscal. Apenas cálculo, sem contabilização ou emissão.
@@ -875,12 +925,20 @@ def tax_estimate(body:TaxEstimate,u=Depends(tenant_user('finance.read'))):
 
 # Patch 07: validação e prévia do documento, nunca emite nota fiscal.
 class NFSeDraft(BaseModel):
-    numero_os:str
-    cnpj_prestador:str
-    documento_tomador:str
-    codigo_servico:str
-    descricao_servico:str
+    numero_os:str=Field(max_length=20)
+    cnpj_prestador:str=Field(max_length=30)
+    documento_tomador:str=Field(max_length=30)
+    codigo_servico:str=Field(max_length=20)
+    descricao_servico:str=Field(max_length=2000)
     valor_servico:float=Field(gt=0,le=1e10)
+
+    @field_validator('cnpj_prestador')
+    @classmethod
+    def _cnpj_valido(cls, v):
+        d=fiscal.digits(v)
+        if not fiscal.valid_cnpj(d):
+            raise ValueError('CNPJ do prestador inválido (14 dígitos com dígito verificador).')
+        return d
 
 def _dados_nfse(body: NFSeDraft, tenant_id: int):
     """CNPJ do prestador vem sempre da configuração do tenant da sessão.
@@ -899,6 +957,7 @@ def _dados_nfse(body: NFSeDraft, tenant_id: int):
 
 @app.post('/api/finance/nfse/preview')
 def nfse_preview(body:NFSeDraft,u=Depends(tenant_user('finance.read'))):
+    svc.obter_os(u['tenant_id'],body.numero_os,_token(u))  # 404 se a OS não existir
     return preparar_nfse(_dados_nfse(body, u['tenant_id']))
 
 
@@ -946,7 +1005,9 @@ def get_fiscal_settings(u=Depends(tenant_user(roles={'administrador'}))):
 
 @app.put('/api/admin/nfse/settings')
 def save_fiscal_settings(body: FiscalConfig,u=Depends(tenant_user(roles={'administrador'}))):
-    return fiscal.save_config(u['tenant_id'],body.cnpj,body.inscricao_municipal,body.codigo_servico)
+    r=fiscal.save_config(u['tenant_id'],body.cnpj,body.inscricao_municipal,body.codigo_servico)
+    svc.registrar_evento(u['tenant_id'],u,'nfse_config_salva','nfse')
+    return r
 
 # Patch 13: documento de conferência interno, não é DPS oficial.
 from nfse_dps_preparacao import preparar_pre_xml

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
+import PasswordField from '../components/PasswordField';
 import { sugerirSlug, type Branding, type LoginFormState } from '../types';
 
 export type LoginFlags = {
@@ -46,16 +47,13 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
       <h2>{title}</h2>
       <p>{description}</p>
 
-      {!needsSetup && <button type="button" className="btn full" onClick={() => {
-        changeFlags({ platformMode: !platformMode, recovery: false });
-      }}>{platformMode ? 'Voltar ao acesso da oficina' : 'Acesso da plataforma'}</button>}
       {platformMode && !needsSetup && <p className="muted">Não informe o código da oficina neste acesso.</p>}
 
       {(!platformMode || needsSetup) && <label>Código da oficina
         <input required value={state.tenant} onChange={e => {
           changeFlags({ slugEdited: true });
           setState({ ...state, tenant: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 31) });
-        }} placeholder="revix" />
+        }} placeholder="ex.: minhaoficina" />
       </label>}
       {needsSetup && <>
         <label>Nome da oficina<input required value={state.tenantNome} onChange={e => {
@@ -69,13 +67,10 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
       <label>{platformMode ? 'Usuário da plataforma' : 'Usuário'}
         <input required autoComplete="username" value={state.username} onChange={e => setState({ ...state, username: e.target.value })} />
       </label>
-      <label>{platformMode ? 'Senha da plataforma' : 'Senha'}
-        <input required type="password" minLength={needsSetup ? 4 : undefined} maxLength={256}
-          autoComplete={needsSetup ? 'new-password' : 'current-password'} value={state.password}
-          onChange={e => setState({ ...state, password: e.target.value })} />
-      </label>
-
-      {!needsSetup && !platformMode && <button type="button" className="btn full" onClick={() => {
+      <PasswordField label={platformMode ? 'Senha da plataforma' : 'Senha'} required minLength={needsSetup ? 4 : undefined} maxLength={256}
+        autoComplete={needsSetup ? 'new-password' : 'current-password'} value={state.password}
+        onChange={password => setState({ ...state, password })} />
+      {!needsSetup && !platformMode && <button type="button" className="link-button" aria-expanded={recovery} onClick={() => {
         changeFlags({ recovery: !recovery });
       }}>Esqueci minha senha</button>}
       {recovery && !needsSetup && !platformMode && <div className="recovery-section">
@@ -83,15 +78,18 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
         <p>Solicite ao administrador uma chave de uso único e informe seu usuário.</p>
         <label>Chave de recuperação<input autoComplete="off" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX" maxLength={27}
           value={recoveryCode} onChange={e => setRecoveryCode(e.target.value.toUpperCase().replace(/[^0-9A-F-]/g, '').slice(0, 27))} /></label>
-        <label>Nova senha<input type="password" minLength={4} maxLength={256} value={recoveryPassword}
-          onChange={e => setRecoveryPassword(e.target.value)} /></label>
+        <PasswordField label="Nova senha" minLength={4} maxLength={256} value={recoveryPassword}
+          onChange={setRecoveryPassword} autoComplete="new-password" />
         <button type="button" className="btn primary full" onClick={() => void onRecovery()}>Redefinir senha</button>
       </div>}
-      {recoveryMessage && <div className="notice">{recoveryMessage}</div>}
-      {error && <div className="alert">{error}</div>}
+      {recoveryMessage && <div className="notice" role="status">{recoveryMessage}</div>}
+      {error && <div className="alert" role="alert">{error}</div>}
       <button className="btn primary full" type="submit">
         {needsSetup ? 'Criar administrador' : platformMode ? 'Entrar na plataforma' : 'Entrar'} <ChevronRight size={17} />
       </button>
+      {!needsSetup && <div className="login-alt"><span>{platformMode ? 'Acesso da oficina?' : 'Sou da equipe Revix:'}</span>
+        <button type="button" className="link-button" onClick={() => changeFlags({ platformMode: !platformMode, recovery: false })}>
+          {platformMode ? 'Voltar ao acesso da oficina' : 'Acesso da plataforma'}</button></div>}
       <small>Sessão autenticada no servidor com controle de permissões.</small>
     </form>
   </div>;

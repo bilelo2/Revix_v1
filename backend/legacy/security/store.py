@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 import time
 import os
+from datetime import datetime, timezone
 import re
 import smtplib
 import threading
@@ -18,6 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from config import DEFAULT_TENANT_SLUG
 from migrations.inicial import ensure_auth_schema
+from utils.erros import NaoEncontrado
 from tenant_slug import validar_slug
 
 # Fonte única de verdade: antes existiam ROLES (menus) e PERMISSIONS (API)
@@ -639,7 +641,7 @@ class Store:
         row = db.execute('SELECT * FROM users WHERE id=? AND tenant_id=? AND is_platform=0',
                          (uid, actor['tenant_id'])).fetchone()
         if not row:
-            raise ValueError('Usuário não encontrado.')
+            raise NaoEncontrado('Usuário não encontrado.')
         return row
 
     def update_user(self, token, uid, name, role, active, email=""):
@@ -663,16 +665,22 @@ class Store:
             if role != old['role'] or bool(active) != bool(old['active']):
                 db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
                 self._revogar_refresh_usuario(db, uid)
-            self._audit(db, actor['id'], 'usuario_atualizado', uid,
+            acao = ('usuario_desativado' if old['active'] and not active
+                    else 'usuario_atualizado')
+            self._audit(db, actor['id'], acao, uid,
                         detail={'role': role, 'active': bool(active)},
                         tenant_id=actor['tenant_id'])
 
-    def reset_password(self, token, uid, password):
+    def reset_password(self, token, uid, password, old_password=None):
         hashed = password_hash(password)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             actor = self._identity(db, token, 'usuarios')
-            self._scoped_user(db, actor, uid)
+            alvo = self._scoped_user(db, actor, uid)
+            if actor['id'] == uid:
+                # Redefinir a própria senha equivale a trocá-la: exige a atual.
+                if not old_password or not password_matches(old_password, alvo['password']):
+                    raise ValueError('Para redefinir a própria senha, informe a senha atual.')
             db.execute('UPDATE users SET password=?,must_change=1,failures=0,locked_until=0 WHERE id=?',
                        (hashed, uid))
             db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
@@ -761,11 +769,26 @@ class Store:
             self._audit(db, actor['id'], 'senha_alterada', actor['id'],
                         tenant_id=actor['tenant_id'] or PLATFORM_TENANT_ID)
 
-    def audit_log(self, token):
+    def audit_total(self, token):
         with self.connect() as db:
             actor = self._identity(db, token, 'usuarios')
             if actor['is_platform'] or actor['tenant_id'] is None:
                 raise PermissionError('Conta da plataforma não acessa auditoria de oficina.')
-            return [dict(r) for r in db.execute('''SELECT a.at,u.username AS responsavel,a.action,a.target,a.detail
+            return db.execute('SELECT COUNT(*) FROM audit WHERE tenant_id=?',
+                              (actor['tenant_id'],)).fetchone()[0]
+
+    def audit_log(self, token, limit=100, offset=0):
+        """Mais recentes primeiro; ``limit``/``offset`` explícitos (sem corte silencioso)."""
+        with self.connect() as db:
+            actor = self._identity(db, token, 'usuarios')
+            if actor['is_platform'] or actor['tenant_id'] is None:
+                raise PermissionError('Conta da plataforma não acessa auditoria de oficina.')
+            linhas = [dict(r) for r in db.execute('''SELECT a.at,u.username AS responsavel,
+                u.name AS responsavel_nome,a.action,a.target,a.detail
                 FROM audit a LEFT JOIN users u ON u.id=a.actor
-                WHERE a.tenant_id=? ORDER BY a.id DESC LIMIT 100''', (actor['tenant_id'],))]
+                WHERE a.tenant_id=? ORDER BY a.id DESC LIMIT ? OFFSET ?''',
+                (actor['tenant_id'], int(limit), int(offset)))]
+        for linha in linhas:
+            # Data ISO-8601 com fuso (UTC); ``at`` (epoch) segue disponível.
+            linha['data'] = datetime.fromtimestamp(linha['at'], timezone.utc).isoformat(timespec='seconds')
+        return linhas

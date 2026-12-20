@@ -63,7 +63,7 @@ class PortalClienteTests(unittest.TestCase):
             'caixa': 'SALDO_CAIXA_SECRETO_A',
             'recebimento': 'RECEBIMENTO_SECRETO_A',
             'cliente_b': 'CLIENTE_B_SECRETO',
-            'placa_b': 'PLACA_DE_B',
+            'placa_b': 'BBB2B22',
             'defeito_b': 'DEFEITO_DE_B',
             'peca_b': 'PECA_DE_B',
             'branding_b': 'Oficina B Secreta',
@@ -147,7 +147,9 @@ class PortalClienteTests(unittest.TestCase):
                               files=[('files', ('publica.png', _png(), 'image/png')),
                                      ('files', ('privada.png', _png((250, 30, 40)), 'image/png'))])
         assert enviadas.status_code == 200, enviadas.text
-        cls.foto_publica, cls.foto_privada = enviadas.json()['fotos']
+        # A API devolve identificadores relativos; o banco guarda o caminho canônico.
+        cls.foto_publica, cls.foto_privada = [
+            str(Path(config.IMG_DIR).resolve() / f) for f in enviadas.json()['fotos']]
         with closing(sqlite3.connect(config.DB_PATH, timeout=20)) as db:
             db.execute('UPDATE fotos SET publico_no_portal=1 WHERE tenant_id=? AND path=?',
                        (cls.a['id'], cls.foto_publica))

@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Download, Plus } from 'lucide-react';
 import { post } from '../api';
 import { brl, formatDate, movementCats, toCsv, type Order } from '../types';
 import FinanceAgenda from '../FinanceAgenda';
 import FinanceIntegrations from '../FinanceIntegrations';
 import { Kpi } from '../components/ui';
+import { currentMonth, monthLabel, monthlyTotals, orderBalance, shiftMonth } from '../ux';
 
 type EntryForm = { tipo: string; categoria: string; descricao: string; valor: number; data: string };
 type PaymentForm = { numero_os: string; valor: number; metodo: string; data: string };
@@ -24,33 +25,54 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
   setNewPayment: (value: PaymentForm) => void;
   action: (fn: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
+  const [month, setMonth] = useState(currentMonth);
+  const totals = useMemo(() => monthlyTotals(payments, entries, orders, month), [payments, entries, orders, month]);
+  const receivable = useMemo(() => orders.filter(o => o.status !== 'ORÇAMENTO'), [orders]);
+  const selected = receivable.find(o => String(o.numero) === newPayment.numero_os);
+  const balance = orderBalance(selected, payments);
+  // Valor sugerido = saldo da OS escolhida (também quando vem do botão "Receber" da OS).
+  useEffect(() => {
+    if (selected && !newPayment.valor && balance > 0) setNewPayment({ ...newPayment, valor: balance });
+  }, [newPayment.numero_os, balance]);
+  const hasQuote = orders.some(o => o.status === 'ORÇAMENTO');
   return <>
     {truncated && <div className="alert">Seleção de OS parcial: {orders.length} de {total} ordens carregadas. Para receber uma OS não listada, informe o número diretamente no formulário.</div>}
-    {isAdmin && <FinanceIntegrations />}
-    <FinanceAgenda canWrite={can('finance.write')} />
     <div className="page-heading"><div><div className="eyebrow">CONTROLE FINANCEIRO</div>
       <h1>Financeiro</h1><p>Recebimentos de OS e movimentações do caixa.</p></div></div>
-    <div className="kpi-grid">
-      <Kpi title="Recebimentos OS" value={brl(summary.recebido_os)} />
-      <Kpi title="A receber" value={brl(summary.a_receber)} />
-      <Kpi title="Outras entradas" value={brl(summary.outras_entradas)} />
-      <Kpi title="Custos e tributos" value={brl((summary.custos || 0) + (summary.tributos || 0))} />
-      <Kpi title="Saldo do caixa" value={brl(summary.saldo_caixa)} />
-    </div>
+    <section className="panel month-panel" aria-label="Resumo do mês">
+      <div className="panel-title"><h3>Faturamento de {monthLabel(month)}</h3>
+        <div className="month-nav">
+          <button className="btn small" type="button" aria-label="Mês anterior" onClick={() => setMonth(shiftMonth(month, -1))}>‹ Anterior</button>
+          <button className="btn small" type="button" disabled={month === currentMonth()} onClick={() => setMonth(currentMonth())}>Mês atual</button>
+          <button className="btn small" type="button" aria-label="Próximo mês" onClick={() => setMonth(shiftMonth(month, 1))}>Próximo ›</button>
+        </div></div>
+      <div className="kpi-grid">
+        <Kpi title="Recebido no mês" value={brl(totals.recebido)} helper="Pagamentos de OS no período" />
+        <Kpi title="Outras entradas" value={brl(totals.entradas)} helper="Lançamentos de caixa" />
+        <Kpi title="Saídas" value={brl(totals.saidas)} helper="Custos e despesas lançados" />
+        <Kpi title="Resultado do mês" value={brl(totals.saldo)} helper="Recebido + entradas − saídas" />
+        <Kpi title="OS abertas no mês" value={String(totals.osCriadas)} helper={truncated ? 'Das OS carregadas' : 'Ordens criadas'} />
+      </div>
+    </section>
     {can('finance.write') && <div className="finance-forms">
       <form className="panel" onSubmit={e => { e.preventDefault(); void action(() => post('/finance/payments', newPayment), 'Recebimento registrado'); }}>
         <h3>Receber ordem de serviço</h3>
         <div className="form-grid">
-          <label>OS<select required value={newPayment.numero_os} onChange={e => setNewPayment({ ...newPayment, numero_os: e.target.value })}>
-            <option value="">Selecione</option>
-            {orders.filter(o => o.status !== 'ORÇAMENTO').map(o => <option key={o.numero} value={o.numero}>#{o.numero} — {o.cliente_nome}</option>)}
-          </select></label>
-          <label>Valor (R$)<input required type="number" min="0.01" step="0.01" value={newPayment.valor || ''}
+          <label className="wide">Ordem de serviço<select required value={newPayment.numero_os} onChange={e => {
+            const o = receivable.find(x => String(x.numero) === e.target.value);
+            setNewPayment({ ...newPayment, numero_os: e.target.value, valor: o ? orderBalance(o, payments) : 0 });
+          }}>
+            <option value="">{receivable.length ? 'Selecione a OS' : 'Nenhuma OS disponível para receber'}</option>
+            {receivable.map(o => <option key={o.numero} value={o.numero}>#{o.numero} — {o.cliente_nome} · saldo {brl(orderBalance(o, payments))}</option>)}
+          </select>
+            <small className="field-hint">{hasQuote ? 'Ordens em ORÇAMENTO não aparecem aqui: aprove a OS para poder receber.' : 'Só aparecem ordens já aprovadas (fora de orçamento).'}</small>
+          </label>
+          <label>Valor (R$){selected && <small className="field-hint">Saldo da OS: {brl(balance)}</small>}<input required type="number" min="0.01" step="0.01" value={newPayment.valor || ''}
             onChange={e => setNewPayment({ ...newPayment, valor: Number(e.target.value) })} /></label>
           <label>Forma de pagamento<select value={newPayment.metodo} onChange={e => setNewPayment({ ...newPayment, metodo: e.target.value })}>
             {['PIX', 'Dinheiro', 'Cartão', 'Transferência'].map(m => <option key={m}>{m}</option>)}
           </select></label>
-          <label>Data<input value={newPayment.data} onChange={e => setNewPayment({ ...newPayment, data: e.target.value })} /></label>
+          <label>Data<input required type="date" value={newPayment.data} onChange={e => setNewPayment({ ...newPayment, data: e.target.value })} /></label>
         </div>
         <button className="btn primary" type="submit"><Check size={17} /> Registrar recebimento</button>
       </form>
@@ -65,12 +87,20 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
           </select></label>
           <label>Valor (R$)<input required min="0.01" step="0.01" type="number" value={newEntry.valor || ''}
             onChange={e => setNewEntry({ ...newEntry, valor: Number(e.target.value) })} /></label>
-          <label>Data<input value={newEntry.data} onChange={e => setNewEntry({ ...newEntry, data: e.target.value })} /></label>
+          <label>Data<input required type="date" value={newEntry.data} onChange={e => setNewEntry({ ...newEntry, data: e.target.value })} /></label>
           <label className="wide">Descrição<input value={newEntry.descricao} onChange={e => setNewEntry({ ...newEntry, descricao: e.target.value })} /></label>
         </div>
         <button className="btn primary"><Plus size={17} /> Salvar lançamento</button>
       </form>
     </div>}
+    <h2 className="section-title">Acumulado do caixa</h2>
+    <div className="kpi-grid">
+      <Kpi title="Recebimentos OS" value={brl(summary.recebido_os)} helper="Total recebido em OS" />
+      <Kpi title="A receber" value={brl(summary.a_receber)} helper="OS aprovadas não quitadas" />
+      <Kpi title="Outras entradas" value={brl(summary.outras_entradas)} helper="Lançamentos de entrada" />
+      <Kpi title="Custos e tributos" value={brl((summary.custos || 0) + (summary.tributos || 0))} helper="Saídas lançadas" />
+      <Kpi title="Saldo do caixa" value={brl(summary.saldo_caixa)} helper="Recebido + entradas − saídas" />
+    </div>
     <div className="dashboard-grid">
       <div className="panel"><div className="panel-title"><h3>Recebimentos de OS</h3>
         <button className="btn small" onClick={() => toCsv(payments, 'bg_recebimentos.csv')}><Download size={15} /> CSV</button></div>
@@ -85,5 +115,7 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
             <td>{p.categoria}<small>{p.descricao}</small></td><td>{p.tipo}</td><td>{brl(p.valor)}</td></tr>)}</tbody></table></div>
       </div>
     </div>
+    <FinanceAgenda canWrite={can('finance.write')} />
+    {isAdmin && <details className="panel fold"><summary>Impostos e NFS-e (administrador)</summary><FinanceIntegrations /></details>}
   </>;
 }

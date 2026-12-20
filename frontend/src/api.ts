@@ -149,13 +149,20 @@ async function attempt<T>(path: string, options: RequestInit, headers: Record<st
   if (!response.ok) {
     const detail = detailText(body?.detail);
     const message = response.status === 401
-      ? `Sessão não autorizada (401). Verifique o código da oficina, o usuário e a senha ou entre novamente. ${detail}`
+      ? (isAuthEntryPath(path) ? (detail || 'Usuário, senha ou código da oficina incorretos.') : 'Sua sessão expirou. Entre novamente para continuar.')
       : response.status === 403
-        ? `Acesso negado (403). Verifique as permissões da sua conta ou troque a senha provisória. ${detail}`
+        ? `Acesso negado. Verifique as permissões da sua conta ou troque a senha provisória. ${detail}`
         : detail || `Erro na solicitação (${response.status}).`;
     throw new ApiError(response.status, message.trim(), path);
   }
   return body as T;
+}
+
+// Qualquer 401 de rota autenticada que o refresh não resolva derruba a sessão na UI,
+// mesmo quando o componente que chamou captura o erro por conta própria.
+function notifySessionExpired() {
+  auth.clear();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('bg-session-expired'));
 }
 
 async function request<T>(path: string, options: RequestInit = {}, allowRefresh = true): Promise<T> {
@@ -166,9 +173,14 @@ async function request<T>(path: string, options: RequestInit = {}, allowRefresh 
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || !allowRefresh || NO_REFRESH_PATHS.has(path)) throw error;
     const fresh = await refreshAccessToken();
-    if (!fresh) throw error;
+    if (!fresh) { notifySessionExpired(); throw error; }
     headers['Authorization'] = 'Bearer ' + fresh;
-    return await attempt<T>(path, options, headers); // retry único
+    try {
+      return await attempt<T>(path, options, headers); // retry único
+    } catch (retryError) {
+      if (retryError instanceof ApiError && retryError.status === 401) notifySessionExpired();
+      throw retryError;
+    }
   }
 }
 

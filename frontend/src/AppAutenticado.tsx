@@ -7,7 +7,8 @@ import {
 import type { LoginFormState } from './types';
 import Login, { type LoginFlags } from './pages/Login';
 import PasswordChange from './components/PasswordChange';
-import OrderModal from './components/OrderModal';
+import OrderModal, { type SaveResult } from './components/OrderModal';
+import { loadOrderDraft, pageFromHash, resolvePage, errMsg } from './ux';
 import Shell from './components/Shell';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
@@ -19,17 +20,16 @@ import PlatformTenants from './pages/PlatformTenants';
 // Aplicação autenticada: carregada apenas fora de /v/ (ver App.tsx).
 const blankEntry = () => ({ tipo: 'SAÍDA', categoria: 'Peças / Insumos', descricao: '', valor: 0, data: dateToday() });
 const blankPayment = () => ({ numero_os: '', valor: 0, metodo: 'PIX', data: dateToday() });
-const blankPerson = () => ({ username: '', name: '', role: 'atendimento', password: '', email: '' });
 
 export default function AppAutenticado() {
   const [tokenUser, setTokenUser] = useState<User | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false), [loading, setLoading] = useState(true);
-  const [page, setPage] = useState('dashboard'), [error, setError] = useState(''), [toast, setToast] = useState(''), [menu, setMenu] = useState(false);
+  const [page, setPage] = useState(() => pageFromHash(window.location.hash) || 'dashboard'), [error, setError] = useState(''), [toast, setToast] = useState(''), [menu, setMenu] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]), [allOrders, setAllOrders] = useState<Order[]>([]);
   const [allOrdersTotal, setAllOrdersTotal] = useState(0), [ordersTruncated, setOrdersTruncated] = useState(false);
   const [ordersTotal, setOrdersTotal] = useState(0), [ordersLimit, setOrdersLimit] = useState(50), [ordersOffset, setOrdersOffset] = useState(0);
   const [queryInput, setQueryInput] = useState(''), [query, setQuery] = useState(''), [filter, setFilter] = useState('TODAS');
-  const [ordersTick, setOrdersTick] = useState(0);
+  const [ordersTick, setOrdersTick] = useState(0), [ordersLoading, setOrdersLoading] = useState(false);
   const [entries, setEntries] = useState<any[]>([]), [payments, setPayments] = useState<any[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({}), [people, setPeople] = useState<any[]>([]), [events, setEvents] = useState<any[]>([]);
   const [editing, setEditing] = useState<Order | null>(null), [showOrder, setShowOrder] = useState(false);
@@ -41,8 +41,9 @@ export default function AppAutenticado() {
   const [recoveryCode, setRecoveryCode] = useState(''), [recoveryPassword, setRecoveryPassword] = useState(''), [recoveryMessage, setRecoveryMessage] = useState('');
   const [passwords, setPasswords] = useState({ old_password: '', new_password: '' });
   const [newEntry, setNewEntry] = useState(blankEntry), [newPayment, setNewPayment] = useState(blankPayment);
-  const [newPerson, setNewPerson] = useState(blankPerson);
   const activeSlugRef = useRef<string | null>(null);
+  const userRef = useRef<User | null>(null);
+  userRef.current = tokenUser;
   const generationRef = useRef(0); // invalida respostas em voo da oficina anterior
   const permissions = useMemo(() => new Set(tokenUser?.permissions || []), [tokenUser]);
   const can = (permission: string) => permissions.has(permission);
@@ -58,7 +59,7 @@ export default function AppAutenticado() {
     setOrdersTotal(0); setOrdersLimit(50); setOrdersOffset(0);
     setEntries([]); setPayments([]); setSummary({}); setPeople([]); setEvents([]);
     setQueryInput(''); setQuery(''); setFilter('TODAS'); setEditing(null); setShowOrder(false);
-    setNewEntry(blankEntry()); setNewPayment(blankPayment()); setNewPerson(blankPerson());
+    setNewEntry(blankEntry()); setNewPayment(blankPayment());
     setPage('dashboard'); setMenu(false); setToast('');
     setLoginFlags({ needsSetup: false, platformMode: false, recovery: false, slugEdited: false });
     setRecoveryCode(''); setRecoveryPassword(''); setRecoveryMessage('');
@@ -68,10 +69,9 @@ export default function AppAutenticado() {
   // Erro de credencial (login, plataforma, recuperação, setup): apenas mostra a
   // mensagem. Não pode apagar token, modo plataforma, painel de recuperação ou o
   // que o usuário digitou.
-  const handleAuthError = (e: unknown) => { setError(e instanceof Error ? e.message : String(e)); };
+  const handleAuthError = (e: unknown) => { setError(errMsg(e)); };
   const handleError = (e: unknown) => {
-    const message = e instanceof Error ? e.message : String(e);
-    setError(message);
+    setError(errMsg(e));
     // Somente 401 de endpoint autenticado invalida a sessão. 401 de login ou
     // recuperação é credencial errada e já é tratado por handleAuthError.
     if (e instanceof ApiError && e.status === 401 && !isAuthEntryPath(e.path)) {
@@ -99,11 +99,11 @@ export default function AppAutenticado() {
       }) : Promise.resolve(),
       has('finance.read') ? Promise.all([
         api<{ summary: Record<string, number> }>('/finance/summary').then(v => { if (current()) setSummary(v.summary); }),
-        api<any[]>('/finance/entries').then(rows => { if (current()) setEntries(rows); }),
-        api<any[]>('/finance/payments').then(rows => { if (current()) setPayments(rows); }),
+        api<any[]>('/finance/entries').then(rows => { if (current()) setEntries(Array.isArray(rows) ? rows : []); }),
+        api<any[]>('/finance/payments').then(rows => { if (current()) setPayments(Array.isArray(rows) ? rows : []); }),
       ]) : Promise.resolve(),
-      u.role === 'administrador' ? api<any[]>('/users').then(rows => { if (current()) setPeople(rows); }) : Promise.resolve(),
-      has('backup') ? api<any[]>('/audit/events').then(rows => { if (current()) setEvents(rows); }) : Promise.resolve(),
+      u.role === 'administrador' ? api<any[]>('/users').then(rows => { if (current()) setPeople(Array.isArray(rows) ? rows : []); }) : Promise.resolve(),
+      has('backup') ? api<any[]>('/audit/events').then(rows => { if (current()) setEvents(Array.isArray(rows) ? rows : []); }) : Promise.resolve(),
     ];
     await Promise.all(req);
   };
@@ -126,13 +126,31 @@ export default function AppAutenticado() {
     if (!u || u.is_platform || u.must_change || !new Set(u.permissions || []).has('os.read')) return;
     const generation = generationRef.current, slug = activeSlugRef.current;
     const current = () => isCurrent(generation, slug);
+    setOrdersLoading(true);
     ordersApi.list({ limit: ordersLimit, offset: ordersOffset, q: query, status: filter === 'TODAS' ? '' : filter })
       .then(env => {
         if (!current()) return;
         setOrders(env.items); setOrdersTotal(env.total); setOrdersLimit(env.limit); setOrdersOffset(env.offset);
       })
-      .catch(e => { if (current()) handleError(e); });
+      .catch(e => { if (current()) handleError(e); })
+      .finally(() => { if (current()) setOrdersLoading(false); });
   }, [tokenUser, ordersLimit, ordersOffset, query, filter, ordersTick]);
+  // Sessão expirada detectada em qualquer componente: volta ao login com aviso amigável.
+  useEffect(() => {
+    const onExpired = () => {
+      if (!userRef.current) return;
+      auth.clear(); clearTenantCache(false); activeSlugRef.current = null;
+      setError('Sua sessão expirou. Entre novamente para continuar.');
+    };
+    window.addEventListener('bg-session-expired', onExpired);
+    return () => window.removeEventListener('bg-session-expired', onExpired);
+  }, []);
+  // Navegação por hash: F5, voltar/avançar e links mantêm a tela.
+  useEffect(() => {
+    const onHash = () => { const u = userRef.current; if (u) setPage(old => resolvePage(u, pageFromHash(window.location.hash), old)); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   // Um refresh automático em 401 troca o par de tokens; mantemos o user em sincronia.
   useEffect(() => {
     const onRefresh = (event: Event) => {
@@ -155,7 +173,7 @@ export default function AppAutenticado() {
           activeSlugRef.current = slug;
           if (slug) { lastTenantSlug.set(slug); setLoginForm(old => ({ ...old, tenant: slug })); }
           setTokenUser(u);
-          if (u.is_platform) setPage('tenants');
+          setPage(resolvePage(u, pageFromHash(window.location.hash)));
           if (!u.must_change) {
             if (!u.is_platform) await loadBranding();
             await load(u);
@@ -191,14 +209,17 @@ export default function AppAutenticado() {
         setLoginForm(old => ({ ...old, tenant: slug, password: '' }));
       }
       setTokenUser(u);
-      setPage(u.is_platform ? 'tenants' : 'dashboard');
+      setPage(resolvePage(u, pageFromHash(window.location.hash)));
       if (!u.is_platform) await loadBranding();
       if (!u.must_change) await load(u);
     } catch (e) { handleAuthError(e); }
   };
   const logout = async () => {
+    const slug = tokenUser?.tenant_slug;
     try { await logoutApi(); } catch { /* sessão já inválida */ }
     clearTenantCache(); activeSlugRef.current = null; setTokenUser(null); setError('');
+    sessionStorage.removeItem('revix:rascunho-os:' + (slug || '_'));
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
   const changePassword = async (e: React.FormEvent) => {
@@ -226,9 +247,26 @@ export default function AppAutenticado() {
     try { await fn(); notify(success); await refresh(); } catch (e) { handleError(e); }
   };
 
+  // Execução dentro de modal: o erro volta ao modal (não ao banner escondido atrás dele).
+  const runInModal = async (fn: () => Promise<unknown>, success: string): Promise<SaveResult> => {
+    setError('');
+    try { await fn(); notify(success); await refresh(); return { ok: true }; }
+    catch (e) {
+      if (e instanceof ApiError && e.status === 401 && !isAuthEntryPath(e.path)) { handleError(e); return { ok: false }; }
+      return { ok: false, error: errMsg(e) };
+    }
+  };
   const selectPage = (nextPage: string) => {
     setPage(nextPage); setMenu(false); setError('');
+    if (window.location.hash !== '#/' + nextPage) window.location.hash = '#/' + nextPage;
   };
+  const openNew = () => {
+    setError('');
+    const draft = loadOrderDraft(tokenUser?.tenant_slug);
+    if (draft) notify('Rascunho da nova OS recuperado.');
+    setEditing(draft ? { ...draft } : { ...emptyOrder }); setShowOrder(true);
+  };
+  const openOrder = (o: Order) => { setError(''); setEditing(o); setShowOrder(true); };
 
   // Mesmo se /tenant/branding falhar, a identidade da oficina vem do próprio login.
   const activeBranding: Branding | null = branding || (tokenUser?.tenant_nome
@@ -248,43 +286,38 @@ export default function AppAutenticado() {
     <Shell user={tokenUser} branding={activeBranding} page={page} menu={menu} can={can}
       onNavigate={selectPage} onToggleMenu={() => setMenu(!menu)} onRefresh={() => void refresh()}
       onLogout={() => void logout()}>
-      {error && <div className="alert err-banner">{error}<button onClick={() => setError('')}>×</button></div>}
-      {toast && <div className="notice">✓ {toast}</div>}
-      {page === 'dashboard' && <Dashboard orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} summary={summary} can={can}
-        onNew={() => { setEditing({ ...emptyOrder }); setShowOrder(true); }}
-        onOpen={o => { setEditing(o); setShowOrder(true); }} />}
+      {error && <div className="alert err-banner" role="alert">{error}<button aria-label="Fechar aviso" onClick={() => setError('')}>×</button></div>}
+      <div className="toast-region" role="status" aria-live="polite">{toast && <div className="notice">✓ {toast}</div>}</div>
+      {page === 'dashboard' && <Dashboard payments={payments} orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} summary={summary} can={can}
+        onNew={openNew}
+        onOpen={openOrder} />}
       {page === 'orders' && can('os.read') && <Orders orders={orders} total={ordersTotal} limit={ordersLimit} offset={ordersOffset}
         query={queryInput} onQuery={setQueryInput} filter={filter}
         onFilter={value => { setFilter(value); setOrdersOffset(0); }}
-        onLimit={setOrdersLimit} onOffset={setOrdersOffset} can={can}
-        onNew={() => { setEditing({ ...emptyOrder }); setShowOrder(true); }}
-        onOpen={o => { setEditing(o); setShowOrder(true); }}
+        loading={ordersLoading || queryInput !== query} onLimit={setOrdersLimit} onOffset={setOrdersOffset} can={can}
+        onNew={openNew}
+        onOpen={openOrder}
         onDelete={numero => void action(() => del('/orders/' + numero), 'OS excluída')} />}
       {page === 'finance' && can('finance.read') && <Finance isAdmin={tokenUser.role === 'administrador'} summary={summary} entries={entries} payments={payments}
         orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} can={can} newEntry={newEntry} setNewEntry={setNewEntry}
         newPayment={newPayment} setNewPayment={setNewPayment} action={action} />}
-      {page === 'users' && tokenUser.role === 'administrador' && <UsersPage people={people} newPerson={newPerson}
-        setNewPerson={setNewPerson} action={action} notify={notify} onError={handleError} />}
+      {page === 'users' && tokenUser.role === 'administrador' && <UsersPage people={people} currentUserId={tokenUser.id} run={runInModal} notify={notify} />}
       {page === 'audit' && can('backup') && <Audit events={events} />}
       {page === 'tenants' && tokenUser.is_platform && <PlatformTenants isPlatform={!!tokenUser.is_platform}
         onError={handleError} onNotify={notify} />}
     </Shell>
     {showOrder && editing && <OrderModal key={editing.numero || 'new'} order={editing} can={can} branding={activeBranding}
-      onClose={() => setShowOrder(false)}
-      onSave={async data => {
-        await action(async () => {
-          if (data.numero) await put('/orders/' + data.numero, data);
-          else await post('/orders', data);
-        }, 'OS salva');
-        setShowOrder(false);
-      }}
-      onWork={async data => {
-        await action(() => put('/orders/' + editing.numero + '/work', data), 'Trabalho atualizado');
-        setShowOrder(false);
-      }}
-      onAssign={async data => {
-        await action(() => put('/orders/' + editing.numero + '/assign', data), 'OS atribuída');
-        setShowOrder(false);
+      tenantSlug={tokenUser.tenant_slug}
+      onClose={() => { setShowOrder(false); setError(''); }}
+      onSave={data => runInModal(async () => {
+        if (data.numero) await put('/orders/' + data.numero, data);
+        else await post('/orders', data);
+      }, 'OS salva')}
+      onWork={data => runInModal(() => put('/orders/' + editing.numero + '/work', data), 'Trabalho atualizado')}
+      onAssign={data => runInModal(() => put('/orders/' + editing.numero + '/assign', data), 'OS atribuída')}
+      onReceive={numero => {
+        setNewPayment({ ...blankPayment(), numero_os: numero, valor: 0 });
+        setShowOrder(false); selectPage('finance');
       }}
       onNotify={notify} />}
   </>;

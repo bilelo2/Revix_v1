@@ -146,8 +146,12 @@ class TenantIsolationFinanceTests(unittest.TestCase):
             with self.subTest(url=resposta.request.url):
                 self.assertNotIn(CNPJ_A, resposta.text)
         # Mesmo enviando o CNPJ de A como parâmetro, o simulador não o devolve.
+        # OS inexistente na oficina B: 404 (nunca ecoa dado de A).
+        self.assertEqual(c.post('/api/finance/nfse/preview', headers=self.hb,
+                                json={**rascunho, 'numero_os': '99999'}).status_code, 404)
+        numero_b = self._os_aprovada(self.hb, 'Cliente Fiscal B')
         eco = c.post('/api/finance/nfse/preview', headers=self.hb,
-                     json={**rascunho, 'cnpj_prestador': CNPJ_A})
+                     json={**rascunho, 'numero_os': numero_b, 'cnpj_prestador': CNPJ_A})
         self.assertEqual(eco.status_code, 200, eco.text)
         self.assertNotIn(CNPJ_A, eco.text)
         self.assertIn(CNPJ_B, eco.text)

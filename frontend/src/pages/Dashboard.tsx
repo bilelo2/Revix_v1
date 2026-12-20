@@ -3,8 +3,10 @@ import { Plus, Wrench } from 'lucide-react';
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { brl, statuses, type Order } from '../types';
 import { Kpi, Status } from '../components/ui';
+import { currentMonth, monthLabel, monthlyTotals } from '../ux';
 
-export default function Dashboard({ orders, total, truncated, summary, can, onNew, onOpen }: {
+export default function Dashboard({ payments = [], orders, total, truncated, summary, can, onNew, onOpen }: {
+  payments?: { data?: string; valor?: number }[];
   orders: Order[];
   total: number;
   truncated: boolean;
@@ -31,7 +33,8 @@ export default function Dashboard({ orders, total, truncated, summary, can, onNe
       <Kpi title="Em execução" value={String(orders.filter(o => o.status === 'EM EXECUÇÃO').length)} helper="Na oficina" />
       <Kpi title="Prontas" value={String(orders.filter(o => o.status === 'PRONTO').length)} helper="Aguardando entrega" />
       {can('finance.read') && <>
-        <Kpi title="Recebido em OS" value={brl(summary.recebido_os)} helper="Pagamentos registrados" />
+        <Kpi title={'Recebido em ' + monthLabel(currentMonth())} value={brl(monthlyTotals(payments, [], [], currentMonth()).recebido)} helper="Faturamento do mês atual" />
+        <Kpi title="Recebido em OS" value={brl(summary.recebido_os)} helper="Total acumulado" />
         <Kpi title="A receber" value={brl(summary.a_receber)} helper="OS aprovadas não quitadas" />
         <Kpi title="Saldo registrado" value={brl(summary.saldo_caixa)} helper="Recebido + outras entradas − saídas" />
       </>}

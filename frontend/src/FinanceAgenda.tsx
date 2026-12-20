@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {api,post,put,del,brl,dateToday,formatDate} from './api';
+import {errMsg} from './ux';
 
 type Conta={id:number;descricao:string;favorecido:string;categoria:string;valor:number;vencimento:string;codigo_barras:string;observacoes:string;pago_em:string|null;dias_para_vencer:number;situacao:string};
 type Form={descricao:string;favorecido:string;categoria:string;valor:string;vencimento:string;codigo_barras:string;observacoes:string};
@@ -13,7 +14,7 @@ export default function FinanceAgenda({canWrite}:{canWrite:boolean}){
  useEffect(()=>{let active=true;const tick=()=>{if(document.visibilityState==='hidden')return;void load().then(rows=>{if(!active)return;const urgent=rows.filter(x=>!x.pago_em&&x.dias_para_vencer<=0);if(urgent.length&&audioRef.current){const day=new Date().toLocaleDateString('en-CA');const signature=day+':'+urgent.map(x=>x.id).join(',');if(!notified.current.has(signature)){notified.current.add(signature);beep()}}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Falha na agenda')})};tick();const timer=window.setInterval(tick,60000);return()=>{active=false;clearInterval(timer)}},[]);
  const filtered=useMemo(()=>contas.filter(x=>filter==='TODAS'||(filter==='PENDENTES'&&!x.pago_em)||(filter==='VENCIDAS'&&!x.pago_em&&x.dias_para_vencer<0)||(filter==='PROXIMAS'&&!x.pago_em&&x.dias_para_vencer>=0&&x.dias_para_vencer<=7)||(filter==='PAGAS'&&x.pago_em)),[contas,filter]);
  const overdue=contas.filter(x=>!x.pago_em&&x.dias_para_vencer<0),soon=contas.filter(x=>!x.pago_em&&x.dias_para_vencer>=0&&x.dias_para_vencer<=7);
- const execute=async(action:()=>Promise<unknown>,success:string)=>{setError('');setMessage('');try{await action();await load();setMessage(success);return true}catch(e){setError(e instanceof Error?e.message:String(e));return false}};
+ const execute=async(action:()=>Promise<unknown>,success:string)=>{setError('');setMessage('');try{await action();await load();setMessage(success);return true}catch(e){setError(errMsg(e));return false}};
  const save=async(e:React.FormEvent)=>{e.preventDefault();const data={...form,valor:Number(form.valor)};const ok=await execute(()=>editing!==null?put(`/finance/agenda/${editing}`,data):post('/finance/agenda',data),editing!==null?'Conta atualizada.':'Conta adicionada.');if(ok){setEditing(null);setForm(blank())}};
  return <div className="agenda panel"><div className="agenda-header"><div><h3>Agenda financeira</h3><p>Contas a pagar, boletos e vencimentos. A baixa não lança automaticamente no livro-caixa.</p></div><label className="agenda-sound"><input type="checkbox" checked={audio} onChange={e=>{setAudio(e.target.checked);if(e.target.checked)beep()}}/> Ativar som de alertas</label></div>
  <div className="agenda-stats"><div><strong>{overdue.length}</strong><span>Vencidas</span></div><div><strong>{soon.length}</strong><span>Até 7 dias</span></div><div><strong>{brl(overdue.reduce((s,x)=>s+x.valor,0))}</strong><span>Total vencido</span></div></div>

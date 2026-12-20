@@ -101,11 +101,11 @@ class TenantIsolationFilesTests(unittest.TestCase):
             'cliente_nome': 'Cliente Fotos A', 'status': 'APROVADO', 'fotos': [caminho_a]})
         self.assertEqual(os_a.status_code, 200, os_a.text)
         numero_a = os_a.json()['numero']
-        self.assertEqual(os_a.json()['fotos'], [caminho_a])
+        self.assertEqual(os_a.json()['fotos'], [main.svc.publico_foto(caminho_a)])
         self.assertEqual(fotos_store.listar_paths(self.a['id'], numero_a), [caminho_a])
         self.assertEqual(fotos_store.listar_paths(self.b['id'], numero_a), [])
         self.assertEqual(self.client.get('/api/orders/' + numero_a,
-                                         headers=self.a['headers']).json()['fotos'], [caminho_a])
+                                         headers=self.a['headers']).json()['fotos'], [main.svc.publico_foto(caminho_a)])
 
         invalida = self.client.post('/api/orders', headers=self.a['headers'], json={
             'cliente_nome': 'Cliente Fotos Invalida', 'status': 'APROVADO', 'fotos': [caminho_b]})
@@ -134,7 +134,7 @@ class TenantIsolationFilesTests(unittest.TestCase):
         self.assertEqual(criada.status_code, 200, criada.text)
         numero = criada.json()['numero']
         self.assertEqual(self.client.get('/api/orders/' + numero,
-                                         headers=self.a['headers']).json()['fotos'], [caminho])
+                                         headers=self.a['headers']).json()['fotos'], [main.svc.publico_foto(caminho)])
         atual = self.client.get('/api/orders/' + numero, headers=self.a['headers']).json()
         atualizada = self.client.put('/api/orders/' + numero, headers=self.a['headers'], json=atual)
         self.assertEqual(atualizada.status_code, 200, atualizada.text)
@@ -169,7 +169,7 @@ class TenantIsolationFilesTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/orders/' + numero_x,
                                          headers=oficina['headers']).json()['fotos'], [])
         self.assertEqual(self.client.get('/api/orders/' + numero_y,
-                                         headers=oficina['headers']).json()['fotos'], [caminho])
+                                         headers=oficina['headers']).json()['fotos'], [main.svc.publico_foto(caminho)])
 
     def test_backup_por_oficina_nao_contem_dados_da_outra(self):
         cliente_b = 'Cliente Backup B ' + uuid.uuid4().hex[:6]

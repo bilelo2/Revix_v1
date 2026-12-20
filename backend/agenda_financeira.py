@@ -9,7 +9,32 @@ from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+import re
+
 from config import DB_PATH
+from utils.erros import NaoEncontrado
+
+# Categorias aceitas na agenda (o front usa 'Outros' como padrão).
+CATEGORIAS = ('Outros', 'Aluguel', 'Fornecedores', 'Peças', 'Água', 'Energia',
+              'Internet', 'Tributos', 'Salários', 'Financiamentos')
+_BARRAS_RE = re.compile(r'^\d{44}$|^\d{47}$|^\d{48}$')
+
+
+def _categoria(valor):
+    cat = str(valor or '').strip() or 'Outros'
+    if cat not in CATEGORIAS:
+        raise ValueError('Categoria inválida. Use uma das: %s.' % ', '.join(CATEGORIAS))
+    return cat
+
+
+def _barras(valor):
+    bruto = str(valor or '').strip()
+    if not bruto:
+        return ''
+    digitos = re.sub(r'[\s.\-]', '', bruto)
+    if not _BARRAS_RE.match(digitos):
+        raise ValueError('Código de barras inválido: informe 44, 47 ou 48 dígitos.')
+    return digitos
 
 
 def _tenant(tenant_id):
@@ -102,11 +127,13 @@ def create_conta(tenant_id, body):
         raise ValueError('Descrição deve ter 1 a 180 caracteres.')
     venc = _date(body.vencimento, 'Vencimento')
     cents = _valor_centavos(body.valor)
+    categoria = _categoria(body.categoria)
+    barras = _barras(body.codigo_barras)
     with _connect() as db:
         cur = db.execute('''INSERT INTO agenda_contas(tenant_id,descricao,favorecido,categoria,valor_centavos,
             vencimento,codigo_barras,observacoes) VALUES(?,?,?,?,?,?,?,?)''',
-            (tid, desc, body.favorecido.strip()[:180], body.categoria.strip()[:80], cents,
-             venc, body.codigo_barras.strip()[:180], body.observacoes.strip()[:1000]))
+            (tid, desc, body.favorecido.strip()[:180], categoria, cents,
+             venc, barras, body.observacoes.strip()[:1000]))
         return {'id': cur.lastrowid}
 
 
@@ -117,18 +144,20 @@ def update_conta(tenant_id, conta_id, body):
         found = db.execute('SELECT pago_em FROM agenda_contas WHERE tenant_id=? AND id=?',
                            (tid, conta_id)).fetchone()
         if not found:
-            raise ValueError('Conta não encontrada.')
+            raise NaoEncontrado('Conta não encontrada.')
         if found['pago_em']:
             raise ValueError('Conta paga não pode ser editada.')
         desc = body.descricao.strip()
         if not 1 <= len(desc) <= 180:
             raise ValueError('Descrição inválida.')
+        categoria = _categoria(body.categoria)
+        barras = _barras(body.codigo_barras)
         db.execute('''UPDATE agenda_contas SET descricao=?, favorecido=?, categoria=?, valor_centavos=?,
                       vencimento=?, codigo_barras=?, observacoes=?, atualizado_em=CURRENT_TIMESTAMP
                       WHERE tenant_id=? AND id=?''',
-                     (desc, body.favorecido.strip()[:180], body.categoria.strip()[:80],
+                     (desc, body.favorecido.strip()[:180], categoria,
                       _valor_centavos(body.valor), _date(body.vencimento, 'Vencimento'),
-                      body.codigo_barras.strip()[:180], body.observacoes.strip()[:1000],
+                      barras, body.observacoes.strip()[:1000],
                       tid, conta_id))
     return {'ok': True}
 
@@ -138,11 +167,14 @@ def mark_paid(tenant_id, conta_id, paid_date):
     _initialize()
     paid_date = _date(paid_date, 'Pagamento')
     with _connect() as db:
+        if not db.execute('SELECT 1 FROM agenda_contas WHERE tenant_id=? AND id=?',
+                          (tid, conta_id)).fetchone():
+            raise NaoEncontrado('Conta não encontrada.')
         cur = db.execute('''UPDATE agenda_contas SET pago_em=?, atualizado_em=CURRENT_TIMESTAMP
                           WHERE tenant_id=? AND id=? AND pago_em IS NULL''',
                           (paid_date, tid, conta_id))
         if cur.rowcount != 1:
-            raise ValueError('Conta inexistente ou já paga.')
+            raise ValueError('Conta já paga.')
     return {'ok': True}
 
 
@@ -153,7 +185,7 @@ def delete_conta(tenant_id, conta_id):
         found = db.execute('SELECT pago_em FROM agenda_contas WHERE tenant_id=? AND id=?',
                            (tid, conta_id)).fetchone()
         if not found:
-            raise ValueError('Conta não encontrada.')
+            raise NaoEncontrado('Conta não encontrada.')
         if found['pago_em']:
             raise ValueError('Não é possível excluir uma conta já paga.')
         db.execute('DELETE FROM agenda_contas WHERE tenant_id=? AND id=?', (tid, conta_id))

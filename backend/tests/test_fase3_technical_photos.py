@@ -104,9 +104,11 @@ class TechnicalFotosFase3Tests(unittest.TestCase):
                          headers=self.a['headers'],
                          files={'files': ('foto.png', _png(), 'image/png')})
         self.assertEqual(enviado.status_code, 200, enviado.text)
-        caminho = enviado.json()['fotos'][0]
-        self.assertTrue(Path(caminho).is_relative_to(
-            Path(config.IMG_DIR).resolve() / str(self.a['id'])))
+        identificador = enviado.json()['fotos'][0]
+        # Contrato: identificador relativo (<tenant>/<arquivo>), nunca caminho de disco.
+        self.assertFalse(Path(identificador).is_absolute())
+        self.assertTrue(identificador.startswith('%s/' % self.a['id']))
+        caminho = str(Path(config.IMG_DIR).resolve() / identificador)
         with closing(sqlite3.connect(config.DB_PATH)) as db:
             linha = db.execute('SELECT tenant_id,os_numero,publico_no_portal FROM fotos '
                                'WHERE path=?', (caminho,)).fetchone()
@@ -120,7 +122,7 @@ class TechnicalFotosFase3Tests(unittest.TestCase):
                       (403, 404))
         outro = c.post('/api/orders', headers=self.b['headers'], json={
             'cliente_nome': 'B usando foto de A', 'status': 'APROVADO',
-            'fotos': [caminho]})
+            'fotos': [identificador]})
         self.assertEqual(outro.status_code, 422, outro.text)
 
     def test_mecanico_atribuido_pode_anexar_e_validas_sao_reutilizadas(self):

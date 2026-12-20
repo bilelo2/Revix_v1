@@ -3,18 +3,20 @@
 tenant implícito nem fallback. Consultas ORM rodam dentro de tenant_session(),
 que aplica with_loader_criteria fail-closed.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from sqlalchemy import text
 from database.models import (SessionLocal, OrdemServicoModel, LivroCaixaModel,
                              RecebimentoModel, EventoModel, SequenciaModel)
 from tenancy import tenant_session, new_tenant_row
-from config import ISS_ALIQUOTA, AUTH_DB_PATH
+from config import ISS_ALIQUOTA, AUTH_DB_PATH, IMG_DIR
 from security.access import authorize
 from security.store import Store
 from modules.os_helpers import normalize_status
 from utils.formatters import cents, decimal_value
+from utils.erros import NaoEncontrado
+import re
 import fotos_store
 
 STATUSES = {'ORÇAMENTO','APROVADO','EM EXECUÇÃO','AGUARDANDO PEÇA','PRONTO','FINALIZADA'}
@@ -47,9 +49,40 @@ def _event(db, user, action, target):
     db.add(new_tenant_row(EventoModel, usuario_id=user['id'], acao=action, alvo=str(target)))
 
 
+MAX_ITENS = 200
+PLACA_ANTIGA = re.compile(r'^[A-Z]{3}[0-9]{4}$')
+PLACA_MERCOSUL = re.compile(r'^[A-Z]{3}[0-9][A-Z][0-9]{2}$')
+
+
+def normalizar_placa(valor):
+    """Maiúsculas, sem traço/espaço; vazio é aceito; formato inválido é 422."""
+    placa = re.sub(r'[\s-]', '', str(valor or '')).upper()
+    if placa and not (PLACA_ANTIGA.match(placa) or PLACA_MERCOSUL.match(placa)):
+        raise ValueError('Placa inválida. Use ABC1234 ou ABC1D23.')
+    return placa
+
+
+def publico_foto(path):
+    """Identificador relativo a IMG_DIR (<tenant>/<arquivo>); nunca caminho de disco."""
+    p = Path(str(path))
+    try:
+        return p.resolve().relative_to(Path(IMG_DIR).resolve()).as_posix()
+    except (ValueError, OSError):
+        return p.name
+
+
+def registrar_evento(tenant_id, user, acao, alvo):
+    """Registra evento de auditoria do tenant (tabela bg_eventos)."""
+    with tenant_session(tenant_id) as db:
+        _event(db, user, acao, alvo)
+        db.commit()
+
+
 def _items(items):
     if not isinstance(items, list):
         raise ValueError('Os itens precisam ser uma lista.')
+    if len(items) > MAX_ITENS:
+        raise ValueError('Cada lista de itens aceita no máximo %d itens.' % MAX_ITENS)
     result = []
     for item in items:
         desc = str(item.get('descricao', item.get('desc', ''))).strip()
@@ -85,7 +118,7 @@ def _dict(obj, tenant_id=None):
     if tenant_id is not None:
         autoridade = fotos_store.listar_paths(tenant_id, value['numero'])
         if autoridade:
-            value['fotos'] = autoridade
+            value['fotos'] = [publico_foto(a) for a in autoridade]
     value['status'] = normalize_status(value['status'])
     for key, amount in [('pecas_lista','valor_pecas'),('servicos_lista','valor_servicos')]:
         value[key] = _items(value[key])
@@ -102,7 +135,9 @@ def _dict(obj, tenant_id=None):
 
 def _load(db, tenant_id, numero, user):
     obj = db.query(OrdemServicoModel).filter_by(tenant_id=tenant_id, numero=str(numero), excluida=0).first()
-    if not obj or (user['role'] == 'mecanico' and obj.responsavel_id != user['id']):
+    if not obj:
+        raise NaoEncontrado('OS não encontrada.')
+    if user['role'] == 'mecanico' and obj.responsavel_id != user['id']:
         raise PermissionError('OS indisponível para seu acesso.')
     return obj
 
@@ -197,6 +232,7 @@ def salvar_ou_atualizar_os(tenant_id, dados, token=None):
                     'veic_marca','veic_modelo','veic_placa','veic_cor','veic_km','defeito','diagnostico',
                     'previsao','observacoes'):
             setattr(obj, key, str(dados.get(key) or '').strip())
+        obj.veic_placa = normalizar_placa(obj.veic_placa)
         obj.data = _iso(dados['data']) if dados.get('data') else datetime.now().strftime('%Y-%m-%d')
         obj.status = status
         obj.pecas_lista, obj.servicos_lista = parts, services
@@ -379,8 +415,17 @@ def calcular_totais_financeiros(tenant_id, token=None):
     movements = listar_livro_caixa(tenant_id, token)
     receipts = listar_recebimentos(tenant_id, token)
     closed = [o for o in orders if normalize_status(o['status']) == 'FINALIZADA']
-    parts = sum((cents(o['valor_pecas']) for o in closed), Decimal(0))
-    services = sum((cents(o['valor_servicos']) for o in closed), Decimal(0))
+    # Valores líquidos: o desconto da OS é rateado entre serviços e peças, de
+    # modo que peças + serviços == total da OS.
+    parts = Decimal(0)
+    services = Decimal(0)
+    for o in closed:
+        bruto_s = cents(o['valor_servicos'])
+        subtotal = cents(o['valor_pecas']) + bruto_s
+        desc = cents(o.get('desconto_aplicado') or 0)
+        desc_s = cents(desc * bruto_s / subtotal) if subtotal > 0 else Decimal(0)
+        services += bruto_s - desc_s
+        parts += cents(o['total']) - (bruto_s - desc_s)
     incoming = sum((cents(m['valor']) for m in movements if m['tipo']=='ENTRADA'), Decimal(0))
     costs = sum((cents(m['valor']) for m in movements if m['tipo']=='SAÍDA' and m['categoria']!='Impostos/Tributos'), Decimal(0))
     taxes = sum((cents(m['valor']) for m in movements if m['tipo']=='SAÍDA' and m['categoria']=='Impostos/Tributos'), Decimal(0))
@@ -396,7 +441,13 @@ def calcular_totais_financeiros(tenant_id, token=None):
 
 def listar_eventos(tenant_id, token=None):
     authorize('backup', token, tenant_id)
+    with Store(AUTH_DB_PATH).connect() as adb:
+        nomes = {r['id']: r['name'] for r in adb.execute(
+            'SELECT id,name FROM users WHERE tenant_id=?', (tenant_id,))}
     with tenant_session(tenant_id) as db:
-        return [{'data_utc':e.data, 'usuario_id':e.usuario_id, 'acao':e.acao, 'alvo':e.alvo}
+        return [{'data_utc':(e.data.replace(tzinfo=timezone.utc).isoformat(timespec='seconds')
+                             if e.data else None),
+                 'usuario_id':e.usuario_id, 'usuario_nome':nomes.get(e.usuario_id),
+                 'acao':e.acao, 'alvo':e.alvo}
                 for e in db.query(EventoModel).filter_by(tenant_id=tenant_id)
                 .order_by(EventoModel.id.desc()).limit(200)]

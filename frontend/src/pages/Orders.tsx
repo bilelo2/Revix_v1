@@ -4,7 +4,7 @@ import { brl, formatDate, statuses, toCsv, type Order } from '../types';
 import { Status } from '../components/ui';
 
 export default function Orders({ orders, total, limit, offset, query, onQuery, filter, onFilter, onLimit, onOffset,
-  can, onNew, onOpen, onDelete }: {
+  loading = false, can, onNew, onOpen, onDelete }: {
   orders: Order[];
   total: number;
   limit: number;
@@ -15,6 +15,7 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
   onFilter: (value: string) => void;
   onLimit: (value: number) => void;
   onOffset: (value: number) => void;
+  loading?: boolean;
   can: (permission: string) => boolean;
   onNew: () => void;
   onOpen: (order: Order) => void;
@@ -22,6 +23,8 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
 }) {
   const first = total ? offset + 1 : 0;
   const last = Math.min(offset + limit, total);
+  const filtering = !!query.trim() || filter !== 'TODAS';
+  const clearFilters = () => { onQuery(''); onFilter('TODAS'); };
   const exportCsv = () => toCsv(orders.map(({ fotos, pecas_lista, servicos_lista, ...rest }) => rest), 'bg_ordens.csv');
 
   return <>
@@ -32,9 +35,10 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
     <div className="panel">
       <div className="filters">
         <div className="search"><Search size={17} />
-          <input placeholder="Buscar por OS, cliente, veículo ou placa" value={query} onChange={e => onQuery(e.target.value)} />
+          <input aria-label="Buscar ordens de serviço" placeholder="Buscar OS, cliente ou placa" value={query} onChange={e => onQuery(e.target.value)} />
+          <span className="search-status" role="status" aria-live="polite">{loading ? 'Buscando…' : ''}</span>
         </div>
-        <select aria-label="Filtrar por status" value={filter} onChange={e => onFilter(e.target.value)}>
+        <select aria-label="Filtrar por status" className={filter !== 'TODAS' ? 'filter-active' : ''} value={filter} onChange={e => onFilter(e.target.value)}>
           <option value="TODAS">Todos os status</option>
           {statuses.map(s => <option key={s}>{s}</option>)}
         </select>
@@ -43,23 +47,24 @@ export default function Orders({ orders, total, limit, offset, query, onQuery, f
         </select>
         <button className="btn" onClick={exportCsv}><Download size={17} /> CSV</button>
       </div>
-      <div className="table-wrap"><table>
+      <div className="table-wrap"><table className="orders-table">
         <thead><tr><th>OS</th><th>Data</th><th>Cliente / Veículo</th><th>Placa</th><th>Status</th>
           {can('finance.read') && <th>Total</th>}<th>Ações</th></tr></thead>
-        <tbody>{orders.map(o => <tr key={o.numero}>
-          <td className="bold-cell">#{o.numero}</td>
-          <td>{formatDate(o.data) || '—'}</td>
-          <td><strong>{o.cliente_nome || '—'}</strong><small>{o.veic_marca} {o.veic_modelo}</small></td>
-          <td>{o.veic_placa || '—'}</td>
-          <td><Status status={o.status} /></td>
-          {can('finance.read') && <td>{brl(o.total)}</td>}
-          <td><div className="cell-actions">
-            <button className="icon-button" title="Abrir OS" onClick={() => onOpen(o)}><Pencil size={17} /></button>
-            {can('os.delete') && <button className="icon-button red" title="Excluir OS"
+        <tbody>{orders.map(o => <tr key={o.numero} className="order-row" onClick={() => onOpen(o)}>
+          <td data-label="OS" className="bold-cell">#{o.numero}</td>
+          <td data-label="Data">{formatDate(o.data) || '—'}</td>
+          <td data-label="Cliente"><strong className="clip" title={o.cliente_nome}>{o.cliente_nome || '—'}</strong>
+            <small className="clip" title={`${o.veic_marca} ${o.veic_modelo}`}>{o.veic_marca} {o.veic_modelo}</small></td>
+          <td data-label="Placa">{o.veic_placa || '—'}</td>
+          <td data-label="Status"><Status status={o.status} /></td>
+          {can('finance.read') && <td data-label="Total">{brl(o.total)}</td>}
+          <td data-label="Ações" className="actions-cell"><div className="cell-actions" onClick={e => e.stopPropagation()}>
+            <button className="icon-button" title="Abrir OS" aria-label={`Abrir OS ${o.numero}`} onClick={() => onOpen(o)}><Pencil size={17} /></button>
+            {can('os.delete') && <button className="icon-button red" title="Excluir OS" aria-label={`Excluir OS ${o.numero}`}
               onClick={() => { if (confirm(`Excluir OS ${o.numero}?`)) onDelete(String(o.numero)); }}><Trash2 size={17} /></button>}
           </div></td>
         </tr>)}</tbody>
-      </table>{orders.length === 0 && <div className="empty">Nenhuma ordem encontrada.</div>}</div>
+      </table>{orders.length === 0 && !loading && <div className="empty">Nenhuma ordem encontrada.{filtering && <> <button className="link-button" type="button" onClick={clearFilters}>Limpar filtros</button></>}</div>}</div>
       <div className="panel-title" style={{ marginTop: 18, marginBottom: 0 }}>
         <span>Exibindo {first}–{last} de {total} ordem(ns)</span>
         <div className="cell-actions">

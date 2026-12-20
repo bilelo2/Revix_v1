@@ -109,6 +109,9 @@ def sincronizar_os(tenant_id, os_numero, paths):
     for caminho in lista:
         if not permite_path(tid, caminho):
             raise PermissionError('Foto fora da pasta autorizada desta oficina.')
+    # Clientes enviam o identificador relativo (<tenant>/<arquivo>); a tabela
+    # sempre guarda o caminho canônico.
+    lista = [str(resolver_path(c)) for c in lista]
     with _connect() as db:
         atuais = {r['path']: r['publico_no_portal'] for r in db.execute(
             'SELECT path,publico_no_portal FROM fotos WHERE tenant_id=? AND os_numero=?',
