@@ -34,8 +34,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.remember
 
-private val STATUS_OPTIONS = listOf("" to "Todas", "EM EXECUÇÃO" to "Em execução",
-    "AGUARDANDO PEÇA" to "Aguardando peça", "PRONTO" to "Pronto")
+private val STATUS_OPTIONS = listOf("" to "Todas", "ORÇAMENTO" to "Orçamento", "APROVADO" to "Aprovado",
+    "EM EXECUÇÃO" to "Em execução", "AGUARDANDO PEÇA" to "Aguardando peça", "PRONTO" to "Pronto",
+    "FINALIZADA" to "Finalizada")
 
 @Composable
 fun OrdersScreen(
@@ -102,7 +103,7 @@ fun OrdersScreen(
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }
                     }
-                    Text(if (gestao) "Ordens de serviço" else "Meus serviços", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
+                    Text("Ordens de serviço", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
                     Text("Acompanhe suas ordens de serviço.", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.bodyMedium)
                     if (state.query.isBlank() && state.status.isBlank()) {
                         Text("Ordens carregadas", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.labelMedium)
@@ -144,7 +145,7 @@ fun OrdersScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (gestao) "Todas as ordens" else "Ordens em aberto", style = MaterialTheme.typography.titleMedium)
+                        Text("Todas as ordens", style = MaterialTheme.typography.titleMedium)
                         Text(if (state.error != null) "${orders.size} no aparelho" else "${orders.size} de ${state.total}",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }

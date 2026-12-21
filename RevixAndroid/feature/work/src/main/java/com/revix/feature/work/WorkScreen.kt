@@ -73,9 +73,11 @@ fun WorkScreen(
         remotePhotos.map<String, PhotoItem> { PhotoItem.Remote(it) } +
             photos.filter { !it.sent }.map { PhotoItem.Local(it.path, it.sent) }
     }
+    val somenteConsulta = current?.status == "FINALIZADA"
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     viewerIndex?.let { index ->
-        PhotoViewer(photoItems, index, viewModel.photoLoader, onClose = { viewerIndex = null })
+        PhotoViewer(photoItems, index, viewModel.photoLoader, onClose = { viewerIndex = null },
+            onRemove = if (somenteConsulta) null else viewModel::removePhoto)
     }
     Scaffold(
         containerColor = c.background,
@@ -140,10 +142,11 @@ fun WorkScreen(
                     Text("Diagnóstico técnico", style = MaterialTheme.typography.titleLarge)
                     OutlinedTextField(value = state.diagnostico, onValueChange = viewModel::onDiagnostico,
                         placeholder = { Text("Descreva os problemas identificados...") }, minLines = 4,
-                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, readOnly = somenteConsulta,
                         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.surface, unfocusedContainerColor = c.surface))
                     Text("Status técnico", style = MaterialTheme.typography.titleMedium)
-                    if (current?.status == "ORÇAMENTO") Text("Em orçamento: o diagnóstico é salvo e o status não muda.")
+                    if (somenteConsulta) Text("OS finalizada: somente consulta.")
+                    else if (current?.status == "ORÇAMENTO") Text("Em orçamento: o diagnóstico é salvo e o status não muda.")
                     else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WorkViewModel.TECHNICAL_STATUSES.forEach { option ->
@@ -153,7 +156,7 @@ fun WorkScreen(
                                     selectedLabelColor = c.inversePrimary))
                         }
                     }
-                    Button(onClick = viewModel::saveWork, enabled = !state.loading && current != null && state.diagnostico.isNotBlank(),
+                    Button(onClick = viewModel::saveWork, enabled = !state.loading && current != null && !somenteConsulta && state.diagnostico.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
                         Text(if (state.loading) "Processando..." else "Registrar diagnóstico")
                     }
@@ -167,14 +170,14 @@ fun WorkScreen(
                             launchError = null
                             runCatching { cameraLauncher.launch(viewModel.prepareCapture()) }
                                 .onFailure { launchError = "Não foi possível abrir a câmera." }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), enabled = current != null,
+                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), enabled = current != null && !somenteConsulta,
                             shape = MaterialTheme.shapes.medium,
                             colors = ButtonDefaults.buttonColors(containerColor = c.inverseSurface, contentColor = c.inverseOnSurface)) { Text("Câmera") }
                         OutlinedButton(onClick = {
                             launchError = null
                             runCatching { galleryLauncher.launch("image/*") }
                                 .onFailure { launchError = "Não foi possível abrir a galeria." }
-                        }, enabled = current != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        }, enabled = current != null && !somenteConsulta, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.medium) { Text("Galeria", color = c.onSurface) }
                     }
                     Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {

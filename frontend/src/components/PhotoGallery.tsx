@@ -47,7 +47,7 @@ export function PhotoViewer({ fotos, start, onClose }: { fotos: string[]; start:
   </Modal>;
 }
 
-export default function PhotoGallery({ fotos }: { fotos: string[] }) {
+export default function PhotoGallery({ fotos, onRemove }: { fotos: string[]; onRemove?: (id: string) => void }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!fotos.length) return <small className="muted">Nenhuma foto anexada.</small>;
   return <>
@@ -56,6 +56,8 @@ export default function PhotoGallery({ fotos }: { fotos: string[] }) {
         <button type="button" className="photo-thumb" aria-label={`Abrir foto ${i + 1} de ${fotos.length}`} onClick={() => setOpen(i)}>
           <AuthImage id={id} alt={`Miniatura da foto ${i + 1}`} />
         </button>
+        {onRemove && <button type="button" className="btn small" aria-label={`Remover foto ${i + 1}`}
+          onClick={() => { if (window.confirm('Remover esta foto da OS?')) onRemove(id); }}>Remover</button>}
       </li>)}
     </ul>
     {open !== null && <PhotoViewer fotos={fotos} start={open} onClose={() => setOpen(null)} />}

@@ -179,6 +179,9 @@ class InterceptorContractTest {
         override suspend fun order(numero: String): com.revix.core.model.OrderItem = unsupported()
         override suspend fun technical(numero: String): TechnicalOrder = unsupported()
         override suspend fun updateWork(numero: String, idempotencyKey: String, body: WorkRequest): OkResponse = unsupported()
+        override suspend fun removePhoto(numero: String, arquivo: String): com.revix.core.model.PhotoUploadResponse =
+            throw UnsupportedOperationException()
+
         override suspend fun uploadPhotos(numero: String, files: List<MultipartBody.Part>): PhotoUploadResponse = unsupported()
         private fun unsupported(): Nothing = throw UnsupportedOperationException()
     }

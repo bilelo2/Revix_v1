@@ -22,6 +22,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -82,6 +85,7 @@ fun PhotoViewer(
     startIndex: Int,
     loader: PhotoLoader,
     onClose: () -> Unit,
+    onRemove: ((String) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     // A lista pode mudar com o visor aberto (sincronização, atualização da OS):
@@ -92,6 +96,18 @@ fun PhotoViewer(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var shareError by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    removing?.let { identifier ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remover esta foto?") },
+            text = { Text("Ela sai da OS e do checklist.") },
+            confirmButton = {
+                TextButton(onClick = { removing = null; onClose(); onRemove?.invoke(identifier) }) { Text("Remover") }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } },
+        )
+    }
 
     LaunchedEffect(pager.currentPage) { zoomed = false }
 
@@ -122,6 +138,12 @@ fun PhotoViewer(
                     color = Color.White,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
+                val shown = current.getOrNull(pager.currentPage)
+                if (onRemove != null && shown is PhotoItem.Remote) {
+                    IconButton(onClick = { removing = shown.identifier }) {
+                        Icon(Icons.Default.Delete, "Remover foto", tint = Color.White)
+                    }
+                }
                 IconButton(onClick = {
                     scope.launch {
                         val item = current.getOrNull(pager.currentPage)

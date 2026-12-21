@@ -304,6 +304,8 @@ export const ordersApi = {
     }
     return { items: all, total, truncated, limit: all.length };
   },
+  removePhoto: (numero: string, id: string) => del<{ numero: string; fotos: string[]; total: number }>(
+    `/orders/${encodeURIComponent(numero)}/photos/${encodeURIComponent(id.split('/').pop() || '')}`),
   photos: (numero: string, files: File[]) => {
     const form = new FormData();
     files.forEach(file => form.append('files', file, file.name));

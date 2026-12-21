@@ -73,11 +73,11 @@ class TechnicalFotosFase3Tests(unittest.TestCase):
                       'financeiro', 'pecas_lista', 'servicos_lista', 'documento'):
             self.assertNotIn(termo, texto)
 
-    def test_technical_negado_para_os_nao_atribuida_outros_papeis_e_tenants(self):
+    def test_technical_negado_para_outros_papeis_e_tenants(self):
         c = self.c
         numero = self.os_alheia['numero']
-        self.assertIn(c.get('/api/orders/%s/technical' % numero,
-                            headers=self.mecanico['headers']).status_code, (403, 404))
+        self.assertEqual(c.get('/api/orders/%s/technical' % numero,
+                               headers=self.mecanico['headers']).status_code, 200)
         self.assertEqual(c.get('/api/orders/%s/technical' % numero,
                                headers=self.a['headers']).status_code, 403)
         self.assertIn(c.get('/api/orders/%s/technical' % self.os_atribuida['numero'],

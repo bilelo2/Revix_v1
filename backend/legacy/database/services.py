@@ -139,10 +139,13 @@ def _load(db, tenant_id, numero, user):
     obj = db.query(OrdemServicoModel).filter_by(tenant_id=tenant_id, numero=str(numero), excluida=0).first()
     if not obj:
         raise NaoEncontrado('OS não encontrada.')
-    # Mecânico trabalha em qualquer OS ainda aberta, atribuída ou não.
-    if user['role'] == 'mecanico' and normalize_status(obj.status) == 'FINALIZADA':
-        raise PermissionError('OS indisponível para seu acesso.')
     return obj
+
+
+def _somente_consulta(user, obj):
+    """O mecânico vê toda OS, mas não altera as finalizadas."""
+    if user['role'] == 'mecanico' and normalize_status(obj.status) == 'FINALIZADA':
+        raise PermissionError('OS finalizada: somente consulta.')
 
 
 def listar_ordens_servico(tenant_id, token=None):
@@ -152,8 +155,7 @@ def listar_ordens_servico(tenant_id, token=None):
         rows = [_dict(obj, tenant_id) for obj in query.order_by(OrdemServicoModel.id.desc()).all()]
         if user['role'] == 'mecanico':
             visible = {'numero','data','status','cliente_nome','fotos','veic_marca','veic_modelo','veic_placa','veic_cor','veic_km','defeito','diagnostico','versao','responsavel_id'}
-            rows = [{k:v for k,v in row.items() if k in visible} for row in rows
-                    if row['status'] != 'FINALIZADA']
+            rows = [{k:v for k,v in row.items() if k in visible} for row in rows]
         return rows
 
 
@@ -173,7 +175,7 @@ CAMPOS_TECNICOS = ('numero', 'versao', 'status', 'data', 'responsavel_id',
 
 
 def dados_tecnicos(tenant_id, numero, token=None):
-    """Leitura técnica do mecânico: OS aberta, sem dados financeiros."""
+    """Leitura técnica do mecânico: qualquer OS, sem dados financeiros."""
     user = authorize('os.read', token, tenant_id)
     if user['role'] != 'mecanico':
         raise PermissionError('Leitura técnica restrita ao mecânico.')
@@ -186,8 +188,38 @@ def verificar_os_para_anexo(tenant_id, numero, token=None):
     """Valida tenant/acesso antes de gravar anexos, sem expor a OS."""
     user = authorize('os.read', token, tenant_id)
     with tenant_session(tenant_id) as db:
-        _load(db, tenant_id, numero, user)
+        _somente_consulta(user, _load(db, tenant_id, numero, user))
     return True
+
+
+def remover_foto(tenant_id, numero, arquivo, token=None):
+    """Desvincula a foto da OS e do checklist; o arquivo fica no disco."""
+    user = authorize('os.read', token, tenant_id)
+    if not ({'os.write', 'os.work'} & permissions_for(user['role'])):
+        raise PermissionError('Seu perfil não pode remover fotos.')
+    with tenant_session(tenant_id) as db:
+        db.execute(text('BEGIN IMMEDIATE'))
+        obj = _load(db, tenant_id, numero, user)
+        _somente_consulta(user, obj)
+        atuais = _dict(obj, tenant_id).get('fotos') or []
+        alvo = next((f for f in atuais if str(f).replace('\\', '/').split('/')[-1] == arquivo), None)
+        if alvo is None:
+            raise NaoEncontrado('Foto não encontrada.')
+        restantes = [f for f in atuais if f != alvo]
+        # Sem isto a lista legada reapareceria quando a tabela fotos esvaziasse.
+        obj.fotos_json = json.dumps(restantes)
+        row = db.query(ChecklistModel).filter_by(tenant_id=tenant_id, numero_os=obj.numero).first()
+        if row:
+            dados = json.loads(row.dados_json)
+            usadas = dados.get('fotos') or []
+            if any(f['ident'] == alvo for f in usadas):
+                dados['fotos'] = [f for f in usadas if f['ident'] != alvo]
+                row.dados_json = json.dumps(dados, ensure_ascii=False)
+                row.versao += 1
+        _event(db, user, 'foto_removida', obj.numero)
+        db.commit()
+    fotos_store.sincronizar_os(tenant_id, numero, restantes)
+    return restantes
 
 
 def _next(db, tenant_id):
@@ -486,7 +518,9 @@ def salvar_checklist(tenant_id, numero, dados, versao, token=None):
         raise PermissionError('Seu perfil pode apenas consultar o checklist.')
     with tenant_session(tenant_id) as db:
         db.execute(text('BEGIN IMMEDIATE'))
-        os_ = _dict(_load(db, tenant_id, numero, user), tenant_id)
+        obj = _load(db, tenant_id, numero, user)
+        _somente_consulta(user, obj)
+        os_ = _dict(obj, tenant_id)
         anexadas = set(os_.get('fotos') or [])
         for foto in dados.get('fotos', []):
             if foto['ident'] not in anexadas:

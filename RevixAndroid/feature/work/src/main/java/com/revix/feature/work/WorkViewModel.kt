@@ -100,6 +100,15 @@ class WorkViewModel @Inject constructor(
         }
     }
 
+    fun removePhoto(identifier: String) {
+        viewModelScope.launch(dispatchers.io) {
+            repository.removePhoto(numero, identifier).fold(
+                onSuccess = { _ui.update { it.copy(message = "Foto removida.", error = null) } },
+                onFailure = { error -> _ui.update { it.copy(error = error.message ?: "Falha ao remover a foto.") } },
+            )
+        }
+    }
+
     fun prepareCapture(): Uri {
         val (uri, file) = repository.createCaptureUri()
         captureFile = file

@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Mecânico vê e trabalha em toda OS não finalizada, sem atribuição e sem valores."""
+"""Mecânico vê todas as OS (finalizada só para consulta), sem valores; fotos removíveis."""
 import unittest
 
 from _fase3_common import cliente, garantir_base, criar_oficina, criar_usuario, criar_os
+from test_fase3_technical_photos import _png
 
 
-class MecanicoVeOsAbertas(unittest.TestCase):
+class MecanicoVeTodasAsOs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.c = cliente()
@@ -18,11 +19,11 @@ class MecanicoVeOsAbertas(unittest.TestCase):
     def _get(self, os_, fim):
         return self.c.get('/api/orders/%s/%s' % (os_['numero'], fim), headers=self.mec)
 
-    def test_lista_so_abertas_sem_valores_nem_contato(self):
+    def test_lista_todas_sem_valores_nem_contato(self):
         itens = self.c.get('/api/orders', headers=self.mec).json()['items']
-        self.assertEqual([i['numero'] for i in itens], [self.aberta['numero']])
-        self.assertEqual(itens[0]['cliente_nome'], 'Aberta Sem Mecanico')
-        self.assertEqual(itens[0]['fotos'], [])
+        numeros = [i['numero'] for i in itens]
+        self.assertIn(self.aberta['numero'], numeros)
+        self.assertIn(self.fechada['numero'], numeros)
         for campo in ('total', 'valor_total', 'cliente_fone', 'cliente_documento',
                       'pecas_lista', 'servicos_lista'):
             self.assertNotIn(campo, itens[0])
@@ -46,9 +47,58 @@ class MecanicoVeOsAbertas(unittest.TestCase):
         self.c.put('/api/orders/%s' % os_['numero'], headers=self.a['headers'],
                    json={'status': 'FINALIZADA', 'versao': atual['versao']})
 
-    def test_finalizada_fica_fora_do_alcance(self):
-        self.assertIn(self._get(self.fechada, 'technical').status_code, (403, 404))
-        self.assertEqual(self._get(self.fechada, 'checklist').status_code, 403)
+    def test_finalizada_so_consulta(self):
+        self.assertEqual(self._get(self.fechada, 'technical').status_code, 200)
+        lido = self._get(self.fechada, 'checklist')
+        self.assertEqual(lido.status_code, 200)
+        base = '/api/orders/%s' % self.fechada['numero']
+        r = self.c.put(base + '/work', headers=self.mec, json={
+            'diagnostico': 'x', 'status': 'PRONTO', 'versao': self.fechada['versao']})
+        self.assertNotEqual(r.status_code, 200)
+        r = self.c.put(base + '/checklist', headers=self.mec, json={'dados': {}, 'versao': 0})
+        self.assertEqual(r.status_code, 403, r.text)
+        r = self.c.post(base + '/photos', headers=self.mec,
+                        files={'files': ('f.png', _png(), 'image/png')})
+        self.assertEqual(r.status_code, 403, r.text)
+
+    def _anexar(self, os_, headers):
+        r = self.c.post('/api/orders/%s/photos' % os_['numero'], headers=headers,
+                        files={'files': ('f.png', _png(), 'image/png')})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()['fotos'][0]
+
+    def _apagar(self, os_, ident, headers):
+        return self.c.delete('/api/orders/%s/photos/%s' % (os_['numero'], ident.split('/')[-1]),
+                             headers=headers)
+
+    def test_remove_foto_da_os_e_do_checklist(self):
+        os_ = criar_os(self.c, self.a, 'Com Fotos', status='EM EXECUÇÃO')
+        fica, sai = self._anexar(os_, self.mec), self._anexar(os_, self.mec)
+        base = '/api/orders/%s' % os_['numero']
+        r = self.c.put(base + '/checklist', headers=self.mec, json={'versao': 0, 'dados': {
+            'fotos': [{'ident': sai, 'tipo': 'entrada'}]}})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self._apagar(os_, sai, self.mec)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['fotos'], [fica])
+        self.assertEqual(self._get(os_, 'technical').json()['fotos'], [fica])
+        self.assertEqual(self._get(os_, 'checklist').json()['dados']['fotos'], [])
+        self.assertEqual(self.c.get('/api/photos/' + sai, headers=self.mec).status_code, 404)
+        self.assertEqual(self._apagar(os_, sai, self.mec).status_code, 404)
+
+    def test_remover_respeita_finalizada_papel_e_oficina(self):
+        os_ = criar_os(self.c, self.a, 'Protegida', status='EM EXECUÇÃO')
+        foto = self._anexar(os_, self.a['headers'])
+        outra = criar_oficina(self.c, garantir_base(self.c), 'mecos2')
+        self.assertEqual(self._apagar(os_, foto, outra['headers']).status_code, 404)
+        financeiro = criar_usuario(self.c, self.a, 'financeiro', 'fin')['headers']
+        self.assertEqual(self._apagar(os_, foto, financeiro).status_code, 403)
+        atual = self._get(os_, 'technical').json()
+        r = self.c.put('/api/orders/%s' % os_['numero'], headers=self.a['headers'],
+                       json={'status': 'FINALIZADA', 'versao': atual['versao']})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._apagar(os_, foto, self.mec).status_code, 403)
+        self.assertEqual(self._apagar(os_, foto, self.a['headers']).status_code, 200)
 
 
 if __name__ == '__main__':

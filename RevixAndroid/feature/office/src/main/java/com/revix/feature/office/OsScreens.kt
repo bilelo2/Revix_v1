@@ -37,7 +37,10 @@ fun OsScreen(
         }
     }
     val fotos = ui.os?.fotos.orEmpty().map { PhotoItem.Remote(it) }
-    visor?.let { PhotoViewer(fotos, it, viewModel.photoLoader, onClose = { visor = null }) }
+    visor?.let {
+        PhotoViewer(fotos, it, viewModel.photoLoader, onClose = { visor = null },
+            onRemove = if (viewModel.podeEditar) viewModel::removerFoto else null)
+    }
 
     Tela("OS ${viewModel.numero}", onBack) { padding ->
         LazyColumn(

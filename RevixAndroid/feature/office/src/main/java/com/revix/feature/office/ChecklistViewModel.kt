@@ -47,7 +47,10 @@ class ChecklistViewModel @Inject constructor(
 
     val numero: String = savedState.get<String>("numero").orEmpty()
     private val user = session.snapshot()?.user
-    val podeEditar = user?.permissions.orEmpty().any { it == "os.write" || it == "os.work" }
+    private val temPermissao = user?.permissions.orEmpty().any { it == "os.write" || it == "os.work" }
+    /** O mecânico consulta o checklist de OS finalizada, mas não altera. */
+    val podeEditar: Boolean
+        get() = temPermissao && !(user?.role == "mecanico" && _ui.value.os?.status == "FINALIZADA")
     val podeOrcar = user?.permissions.orEmpty().contains("os.write")
     val veValores = user?.role != "mecanico"
 

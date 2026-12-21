@@ -13,6 +13,7 @@ import com.revix.core.model.TokenPairResponse
 import com.revix.core.model.WorkRequest
 import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -65,5 +66,11 @@ interface ApiService {
     suspend fun uploadPhotos(
         @Path("numero") numero: String,
         @Part files: List<MultipartBody.Part>,
+    ): PhotoUploadResponse
+
+    @DELETE("api/orders/{numero}/photos/{arquivo}")
+    suspend fun removePhoto(
+        @Path("numero") numero: String,
+        @Path("arquivo") arquivo: String,
     ): PhotoUploadResponse
 }

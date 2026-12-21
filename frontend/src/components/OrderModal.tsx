@@ -31,6 +31,9 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
   const [errors, setErrors] = useState<Record<string, string>>({}), [formError, setFormError] = useState('');
   const bodyRef = useRef<HTMLDivElement>(null);
   const isNew = !order.numero;
+  // O mecânico consulta OS finalizada, mas não altera.
+  const somenteConsulta = !can('os.write') && order.status === 'FINALIZADA';
+  const podeFotos = (can('os.write') || can('os.work')) && !somenteConsulta;
   // Rascunho da nova OS: sobrevive a sessão expirada, F5 e fechamento acidental.
   useEffect(() => { if (isNew) saveOrderDraft(tenantSlug, data); }, [data]);
   const [cepBusy, setCepBusy] = useState(false), [cepError, setCepError] = useState('');
@@ -96,6 +99,17 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
     finally { setPhotoBusy(false); event.target.value = ''; }
   };
 
+  const removePhoto = async (id: string) => {
+    if (!data.numero) return;
+    setPhotoBusy(true); setPhotoError('');
+    try {
+      const result = await ordersApi.removePhoto(data.numero, id);
+      setData(old => ({ ...old, fotos: result.fotos }));
+      onNotify?.('Foto removida da OS.');
+    } catch (e) { setPhotoError(e instanceof Error ? e.message : 'Falha ao remover a foto.'); }
+    finally { setPhotoBusy(false); }
+  };
+
   const sumItems = (arr: Item[]) => arr.reduce((s, i) => s + (i.qtd || 0) * (i.valor_unitario || 0), 0);
   const sub = sumItems(data.pecas_lista || []) + sumItems(data.servicos_lista || []);
   const discountValue = Math.max(0, Number(data.desconto_valor) || 0);
@@ -105,7 +119,7 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
   const field = (key: keyof Order, label: string, wide = false, extra: { maxLength?: number; transform?: (v: string) => string; placeholder?: string; autoCapitalize?: string } = {}) => {
     const err = errors[key as string];
     return <label className={wide ? 'wide' : ''}>{label}
-      <input name={key as string} value={String(data[key] ?? '')} disabled={!can('os.write') && !(key === 'diagnostico' && can('os.work'))} maxLength={extra.maxLength ?? 120}
+      <input name={key as string} value={String(data[key] ?? '')} disabled={!can('os.write') && !(key === 'diagnostico' && can('os.work') && !somenteConsulta)} maxLength={extra.maxLength ?? 120}
         placeholder={extra.placeholder} autoCapitalize={extra.autoCapitalize} aria-invalid={err ? true : undefined}
         aria-describedby={err ? `err-${key as string}` : undefined}
         onChange={e => { setData({ ...data, [key]: extra.transform ? extra.transform(e.target.value) : e.target.value }); if (err) setErrors({ ...errors, [key as string]: '' }); }} />
@@ -152,9 +166,9 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
       </div><button type="button" data-close className="icon-button" aria-label="Fechar" title="Fechar" onClick={onClose}><X /></button></div>
       <form onSubmit={submit} noValidate>
         <div className="modal-body" ref={bodyRef}><div className="form-grid">
-          <label>Status<select value={data.status} disabled={!can('os.write') && !can('os.work')} onChange={e => setData({ ...data, status: e.target.value })}>
-            {(can('os.write') ? statuses : data.status === 'ORÇAMENTO' ? ['ORÇAMENTO'] : ['EM EXECUÇÃO', 'AGUARDANDO PEÇA', 'PRONTO']).map(s => <option key={s}>{s}</option>)}
-          </select>{!can('os.write') && data.status === 'ORÇAMENTO' && <small>Em orçamento: o diagnóstico é salvo e o status não muda.</small>}</label>
+          <label>Status<select value={data.status} disabled={!can('os.write') && (!can('os.work') || somenteConsulta)} onChange={e => setData({ ...data, status: e.target.value })}>
+            {(can('os.write') ? statuses : somenteConsulta ? ['FINALIZADA'] : data.status === 'ORÇAMENTO' ? ['ORÇAMENTO'] : ['EM EXECUÇÃO', 'AGUARDANDO PEÇA', 'PRONTO']).map(s => <option key={s}>{s}</option>)}
+          </select>{somenteConsulta && <small>OS finalizada: somente consulta.</small>}{!can('os.write') && data.status === 'ORÇAMENTO' && <small>Em orçamento: o diagnóstico é salvo e o status não muda.</small>}</label>
           {field('cliente_nome', 'Nome do cliente *')}
           <label>Telefone<input type="tel" inputMode="numeric" placeholder="(86) 99999-9999" maxLength={15} disabled={!can('os.write')}
             value={phoneMask(data.cliente_tel)} onChange={e => setData({ ...data, cliente_tel: phoneMask(e.target.value) })} /></label>
@@ -226,10 +240,10 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
 
         {data.numero && (can('os.write') || can('os.work') || (data.fotos?.length || 0) > 0) && <div className="items-section">
           <div className="panel-title"><h3>Fotos técnicas</h3><span>{data.fotos?.length || 0} anexada(s)</span></div>
-          {(can('os.write') || can('os.work')) && <label className="btn small">Anexar fotos<input type="file" accept="image/png,image/jpeg" multiple hidden disabled={photoBusy} onChange={e => void uploadPhotos(e)} /></label>}
+          {podeFotos && <label className="btn small">Anexar fotos<input type="file" accept="image/png,image/jpeg" multiple hidden disabled={photoBusy} onChange={e => void uploadPhotos(e)} /></label>}
           {photoBusy && <small className="muted"> Enviando…</small>}
           {photoError && <small className="field-error">{photoError}</small>}
-          <PhotoGallery fotos={data.fotos || []} />
+          <PhotoGallery fotos={data.fotos || []} onRemove={podeFotos && !photoBusy ? id => void removePhoto(id) : undefined} />
         </div>}
 
         {can('os.assign') && data.numero && <div className="assign-row"><label>Mecânico responsável<select value={mechanic} onChange={e => setMechanic(e.target.value)}>
@@ -249,7 +263,7 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
           {onReceive && data.numero && data.status !== 'ORÇAMENTO' && can('finance.write') &&
             <button className="btn" type="button" onClick={() => onReceive(String(data.numero))}>Receber</button>}
           <button className="btn" type="button" onClick={cancel}>Cancelar</button>
-          {(can('os.write') || can('os.work')) && <button className="btn primary" disabled={busy}>
+          {(can('os.write') || can('os.work')) && !somenteConsulta && <button className="btn primary" disabled={busy}>
             <Check size={17} /> {busy ? (isNew ? 'Criando…' : 'Salvando…') : (isNew ? 'Criar OS' : 'Salvar alterações')}
           </button>}
         </div>

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.revix.core.common.AppDispatchers
+import com.revix.core.network.ApiService
 import com.revix.core.network.safeApiCall
 import com.revix.core.security.SessionManager
 import com.revix.feature.work.PhotoLoader
@@ -27,6 +28,7 @@ class OsViewModel @Inject constructor(
     private val office: OfficeApi,
     val photoLoader: PhotoLoader,
     session: SessionManager,
+    private val api: ApiService,
     private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
@@ -45,6 +47,12 @@ class OsViewModel @Inject constructor(
     }
 
     fun carregar() = executar {
+        val os = office.os(numero)
+        _ui.update { it.copy(os = os) }
+    }
+
+    fun removerFoto(identificador: String) = executar {
+        api.removePhoto(numero, identificador.substringAfterLast('/'))
         val os = office.os(numero)
         _ui.update { it.copy(os = os) }
     }

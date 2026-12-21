@@ -49,7 +49,6 @@ export default function Checklist({ can, role, userName, branding, notify }: {
   can: (permission: string) => boolean; role: string; userName: string;
   branding: Branding | null; notify: (message: string) => void;
 }) {
-  const edita = can('os.write') || can('os.work');
   const veValores = role !== 'mecanico';
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [ordens, setOrdens] = useState<Order[]>([]);
@@ -62,6 +61,8 @@ export default function Checklist({ can, role, userName, branding, notify }: {
   const [erro, setErro] = useState('');
   const [orcar, setOrcar] = useState<Orcar | null>(null);
   const pedido = useRef(0);
+  // O mecânico consulta o checklist de OS finalizada, mas não altera.
+  const edita = can('os.write') || (can('os.work') && os?.status !== 'FINALIZADA');
 
   useEffect(() => {
     let vivo = true;

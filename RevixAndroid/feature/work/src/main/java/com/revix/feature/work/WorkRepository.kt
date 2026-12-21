@@ -57,6 +57,14 @@ class WorkRepository @Inject constructor(
         }
     }
 
+    suspend fun removePhoto(numero: String, identifier: String): Result<Unit> = withContext(dispatchers.io) {
+        runCatching {
+            safeApiCall { api.removePhoto(numero, identifier.substringAfterLast('/')) }
+            refreshTechnical(numero).getOrThrow()
+            Unit
+        }
+    }
+
     suspend fun enqueueWork(numero: String, diagnostico: String, status: String): Result<Unit> =
         withContext(dispatchers.io) {
             runCatching {
