@@ -11,6 +11,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.revix.feature.auth.ChangePasswordScreen
 import com.revix.feature.auth.LoginScreen
+import com.revix.core.network.ROLE_MECANICO
+import com.revix.feature.office.ChecklistScreen
+import com.revix.feature.office.FinanceScreen
+import com.revix.feature.office.OsFormScreen
+import com.revix.feature.office.OsScreen
 import com.revix.feature.orders.OrdersScreen
 import com.revix.feature.work.WorkScreen
 
@@ -22,7 +27,11 @@ fun RevixNavHost() {
 
     val targetRoute = NavigationGate.decide(gate).value
     LaunchedEffect(targetRoute) {
-        if (navController.currentDestination?.route != targetRoute) {
+        val atual = navController.currentDestination?.route
+        // Só redireciona de/para login e troca de senha: recriar a Activity (câmera,
+        // rotação) não pode tirar o usuário da tela em que estava.
+        val dentro = targetRoute == ROUTE_ORDERS && atual != null && atual != ROUTE_LOGIN && atual != ROUTE_PASSWORD
+        if (atual != targetRoute && !dentro) {
             navController.navigate(targetRoute) {
                 popUpTo(0) { inclusive = true }
                 launchSingleTop = true
@@ -59,12 +68,42 @@ fun RevixNavHost() {
         }
         composable(ROUTE_ORDERS) {
             OrdersScreen(
-                onOpenOrder = { numero -> navController.navigate("work/$numero") },
+                onOpenOrder = { numero ->
+                    navController.navigate(if (gate.role == ROLE_MECANICO) "work/$numero" else "os/$numero")
+                },
                 onLogout = mainViewModel::logout,
+                gestao = gate.role != ROLE_MECANICO,
+                onNovaOs = if ("os.write" in gate.permissions) ({ navController.navigate("os_form") }) else null,
+                onFinanceiro = if ("finance.read" in gate.permissions) ({ navController.navigate("finance") }) else null,
             )
         }
-        composable("work/{numero}") {
-            WorkScreen(onBack = navController::popBackStack)
+        composable("work/{numero}") { entry ->
+            WorkScreen(
+                onBack = navController::popBackStack,
+                onChecklist = { navController.navigate("checklist/${entry.arguments?.getString("numero")}") },
+            )
+        }
+        composable("os/{numero}") {
+            OsScreen(
+                onBack = navController::popBackStack,
+                onEditar = { navController.navigate("os_form?numero=$it") },
+                onChecklist = { navController.navigate("checklist/$it") },
+            )
+        }
+        composable("os_form?numero={numero}") {
+            OsFormScreen(
+                onBack = navController::popBackStack,
+                onSalvo = { numero ->
+                    navController.popBackStack()
+                    if (navController.currentDestination?.route == ROUTE_ORDERS) navController.navigate("os/$numero")
+                },
+            )
+        }
+        composable("checklist/{numero}") {
+            ChecklistScreen(onBack = navController::popBackStack)
+        }
+        composable("finance") {
+            FinanceScreen(onBack = navController::popBackStack)
         }
     }
 }

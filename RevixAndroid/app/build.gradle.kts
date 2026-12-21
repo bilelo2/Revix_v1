@@ -84,6 +84,7 @@ dependencies {
     implementation(project(":feature:orders"))
     implementation(project(":feature:work"))
     implementation(project(":feature:sync"))
+    implementation(project(":feature:office"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.activity.compose)

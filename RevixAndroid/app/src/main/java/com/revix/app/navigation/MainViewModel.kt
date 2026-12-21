@@ -16,6 +16,8 @@ data class MainUiState(
     val loggedIn: Boolean = false,
     val mustChange: Boolean = false,
     val expired: Boolean = false,
+    val role: String = "",
+    val permissions: List<String> = emptyList(),
 )
 
 @HiltViewModel
@@ -47,5 +49,7 @@ class MainViewModel @Inject constructor(
     private fun snapshot() = MainUiState(
         loggedIn = session.isLoggedIn(),
         mustChange = session.mustChange(),
+        role = session.snapshot()?.user?.role.orEmpty(),
+        permissions = session.snapshot()?.user?.permissions.orEmpty(),
     )
 }

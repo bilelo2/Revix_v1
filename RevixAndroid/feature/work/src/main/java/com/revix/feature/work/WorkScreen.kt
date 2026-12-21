@@ -45,6 +45,7 @@ private fun statusLabel(value: String) = when (value) {
 @Composable
 fun WorkScreen(
     onBack: () -> Unit,
+    onChecklist: () -> Unit,
     viewModel: WorkViewModel = hiltViewModel(),
 ) {
     val order by viewModel.order.collectAsStateWithLifecycle()
@@ -127,6 +128,11 @@ fun WorkScreen(
                             if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = c.inverseOnSurface, style = MaterialTheme.typography.bodySmall)
                         } ?: Text("Dados da OS ainda não disponíveis.", color = c.inverseOnSurface)
                     }
+                }
+            }
+            item {
+                Button(onClick = onChecklist, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
+                    Text("Checklist de inspeção")
                 }
             }
             item {

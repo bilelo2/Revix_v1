@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,26 +41,42 @@ private val STATUS_OPTIONS = listOf("" to "Todas", "EM EXECUÇÃO" to "Em execu�
 fun OrdersScreen(
     onOpenOrder: (String) -> Unit,
     onLogout: () -> Unit,
+    gestao: Boolean = false,
+    onNovaOs: (() -> Unit)? = null,
+    onFinanceiro: (() -> Unit)? = null,
     viewModel: OrdersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val orders by viewModel.orders.collectAsStateWithLifecycle()
     val c = MaterialTheme.colorScheme
+    // Ao voltar de criar/editar uma OS a lista precisa refletir o servidor.
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     Scaffold(
         containerColor = c.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             Surface(color = c.inverseSurface) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.List, null, tint = c.inversePrimary)
-                        Text("Serviços", color = c.inversePrimary, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    val cores = ButtonDefaults.textButtonColors(contentColor = c.inverseOnSurface)
+                    onNovaOs?.let {
+                        TextButton(onClick = it, colors = cores) {
+                            Icon(Icons.Default.Add, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Nova OS")
+                        }
                     }
-                    TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = c.inverseOnSurface)) {
+                    onFinanceiro?.let {
+                        TextButton(onClick = it, colors = cores) {
+                            Icon(Icons.Default.ShoppingCart, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Financeiro")
+                        }
+                    }
+                    TextButton(onClick = onLogout, colors = cores) {
                         Icon(Icons.Default.ExitToApp, null)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Sair")
                     }
                 }
@@ -83,7 +102,7 @@ fun OrdersScreen(
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }
                     }
-                    Text("Meus serviços", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
+                    Text(if (gestao) "Ordens de serviço" else "Meus serviços", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
                     Text("Acompanhe suas ordens de serviço.", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.bodyMedium)
                     if (state.query.isBlank() && state.status.isBlank()) {
                         Text("Ordens carregadas", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.labelMedium)
@@ -125,7 +144,7 @@ fun OrdersScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ordens atribuídas", style = MaterialTheme.typography.titleMedium)
+                        Text(if (gestao) "Todas as ordens" else "Ordens atribuídas", style = MaterialTheme.typography.titleMedium)
                         Text(if (state.error != null) "${orders.size} no aparelho" else "${orders.size} de ${state.total}",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
