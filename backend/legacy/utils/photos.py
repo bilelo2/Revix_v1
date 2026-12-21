@@ -5,7 +5,7 @@ Os arquivos vão para ``IMG_DIR/<tenant_id>/`` e são registrados na tabela
 ``fotos`` (fonte de autoridade). Não há rota que sirva estes arquivos: acesso
 futuro deve exigir token da requisição ou link assinado.
 
-As validações (20 fotos, 8 MB, 25 Mpx, PNG/JPEG) são compartilhadas entre a
+As validações (40 fotos, 8 MB, 25 Mpx, PNG/JPEG) são compartilhadas entre a
 interface legada e o endpoint HTTP multipart da Fase 3.
 """
 import hashlib
@@ -18,7 +18,7 @@ from config import IMG_DIR
 from security.access import authorize
 from fotos_store import registrar_foto, tenant_dir, validar_tenant
 
-MAX_FOTOS = 20
+MAX_FOTOS = 40
 MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 25_000_000
 FORMATOS = {'PNG': '.png', 'JPEG': '.jpg'}
@@ -48,7 +48,7 @@ def validar_uploads(uploads, leitor=None):
     if not isinstance(uploads, (list, tuple)):
         raise ValueError('Lista de fotos inválida.')
     if len(uploads) > MAX_FOTOS:
-        raise ValueError('Envie no máximo 20 fotos por vez.')
+        raise ValueError('Envie no máximo 40 fotos por vez.')
     if leitor is None:
         leitor = lambda upload: upload.getvalue()
     return [validar_blob(leitor(upload)) for upload in uploads]

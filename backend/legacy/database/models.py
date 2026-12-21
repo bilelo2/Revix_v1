@@ -175,6 +175,18 @@ class EventoModel(TenantMixin, Base):
     alvo = Column(String(40))
 
 
+class ChecklistModel(TenantMixin, Base):
+    """Checklist IG-01: um por OS; o conteúdo variável fica em ``dados_json``."""
+    __tablename__ = 'checklists'
+    __table_args__ = (UniqueConstraint('tenant_id', 'numero_os', name='uq_chk_tenant_os'),)
+    id = Column(Integer, primary_key=True)
+    numero_os = Column(String(20), nullable=False, index=True)
+    versao = Column(Integer, nullable=False, default=1)
+    atualizado_em = Column(String(30), nullable=False)
+    atualizado_por = Column(Integer, nullable=False)
+    dados_json = Column(Text, nullable=False, default='{}')
+
+
 class SequenciaModel(Base):
     __tablename__ = 'bg_sequencias'
     # Chave composta: cada tenant numera suas OS independentemente.
@@ -219,7 +231,7 @@ migrate_fotos(AUTH_DB_PATH, DB_PATH)
 
 register_tenant_models([
     OrdemServicoModel, LivroCaixaModel, RecebimentoModel, EventoModel,
-    SequenciaModel,
+    SequenciaModel, ChecklistModel,
 ])
 Base.metadata.create_all(engine)
 # A 003 roda depois do create_all para encontrar as tabelas mesmo em banco novo.

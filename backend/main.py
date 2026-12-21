@@ -26,6 +26,8 @@ from integracoes_financeiras import calcular_impostos, preparar_nfse
 from fiscal_certificado import verificar_certificado
 import fiscal_registry as fiscal
 import fotos_store
+from checklist_catalogo import catalogo as catalogo_checklist
+from checklist_modelos import ChecklistCorpo
 import idempotency
 import portal
 import cep as cep_service
@@ -283,7 +285,7 @@ class Order(BaseModel):
     # mas estes dois precisam ser aceitos para persistir o desconto da OS.
     desconto_tipo:Literal['valor','percentual']='valor'
     desconto_valor:float=Field(default=0, ge=0)
-    fotos:list[str]=Field(default_factory=list, max_length=20)
+    fotos:list[str]=Field(default_factory=list, max_length=40)
 class OrderUpdate(Order):
     """PUT parcial: só os campos enviados mudam; o resto é preservado."""
     cliente_nome:str|None=Field(default=None, max_length=200)
@@ -554,6 +556,25 @@ async def _ler_upload_limitado(arquivo:UploadFile):
     return b''.join(partes)
 
 
+@app.get('/api/checklist/catalogo')
+def checklist_catalogo_rota(u=Depends(tenant_user('os.read'))):
+    return catalogo_checklist()
+
+
+@app.get('/api/orders/{numero}/checklist')
+def checklist_ler(numero:str,u=Depends(tenant_user('os.read'))):
+    return svc.obter_checklist(u['tenant_id'],numero,_token(u))
+
+
+@app.put('/api/orders/{numero}/checklist')
+def checklist_salvar(numero:str,body:ChecklistCorpo,u=Depends(tenant_user('os.read'))):
+    try:
+        return svc.salvar_checklist(u['tenant_id'],numero,body.dados.model_dump(),
+                                    body.versao,_token(u))
+    except svc.ConflitoChecklist as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.get('/api/orders/{numero}/technical')
 def order_technical(numero:str,u=Depends(tenant_user('os.read',roles={'mecanico'}))):
     """Somente o mecânico responsável; contrato sem nenhum campo financeiro."""
@@ -596,13 +617,13 @@ async def order_photos(numero:str, files:list[UploadFile]=File(...),
     if not files:
         raise HTTPException(status_code=422, detail='Envie ao menos uma foto.')
     if len(files) > fotos_utils.MAX_FOTOS:
-        raise HTTPException(status_code=422, detail='Envie no máximo 20 fotos por vez.')
+        raise HTTPException(status_code=422, detail='Envie no máximo 40 fotos por vez.')
     tid=u['tenant_id']
     try:
         svc.verificar_os_para_anexo(tid,numero,_token(u))
         existentes=fotos_store.listar_paths(tid,numero)
         if len(existentes)+len(files) > fotos_utils.MAX_FOTOS:
-            raise ValueError('Esta OS já atingiu o limite de 20 fotos.')
+            raise ValueError('Esta OS já atingiu o limite de 40 fotos.')
         uploads=[_UploadBytes(await _ler_upload_limitado(arquivo)) for arquivo in files]
         permission='os.write' if 'os.write' in permitido else 'os.work'
         caminhos=fotos_utils.save_photos(tid,uploads,{},_token(u),

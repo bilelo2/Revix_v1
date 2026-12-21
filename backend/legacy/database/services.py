@@ -3,16 +3,18 @@
 tenant implícito nem fallback. Consultas ORM rodam dentro de tenant_session(),
 que aplica with_loader_criteria fail-closed.
 """
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from sqlalchemy import text
 from database.models import (SessionLocal, OrdemServicoModel, LivroCaixaModel,
-                             RecebimentoModel, EventoModel, SequenciaModel)
+                             RecebimentoModel, EventoModel, SequenciaModel,
+                             ChecklistModel)
 from tenancy import tenant_session, new_tenant_row
 from config import ISS_ALIQUOTA, AUTH_DB_PATH, IMG_DIR
 from security.access import authorize
-from security.store import Store
+from security.store import Store, permissions_for
 from modules.os_helpers import normalize_status
 from utils.formatters import cents, decimal_value
 from utils.erros import NaoEncontrado
@@ -251,7 +253,7 @@ def salvar_ou_atualizar_os(tenant_id, dados, token=None):
             if int(cents(obj.total)*100) < paid:
                 raise ValueError('O total não pode ficar abaixo dos recebimentos registrados.')
         photos = dados.get('fotos', [])
-        if not isinstance(photos, list) or len(photos) > 20:
+        if not isinstance(photos, list) or len(photos) > 40:
             raise ValueError('Lista de fotos inválida.')
         for photo in photos:
             if not fotos_store.permite_path(tenant_id, photo):
@@ -451,3 +453,50 @@ def listar_eventos(tenant_id, token=None):
                  'acao':e.acao, 'alvo':e.alvo}
                 for e in db.query(EventoModel).filter_by(tenant_id=tenant_id)
                 .order_by(EventoModel.id.desc()).limit(200)]
+
+
+class ConflitoChecklist(ValueError):
+    """Outra pessoa gravou o checklist depois da leitura."""
+
+
+_CAMPOS_CABECALHO = ('numero', 'status', 'data', 'cliente_nome', 'cliente_tel', 'veic_marca',
+                     'veic_modelo', 'veic_placa', 'veic_cor', 'veic_km', 'defeito', 'fotos',
+                     'responsavel_id')
+
+
+def obter_checklist(tenant_id, numero, token=None):
+    """Cabeçalho da OS (sem valores) + checklist salvo (versão 0 se não existir)."""
+    user = authorize('os.read', token, tenant_id)
+    with tenant_session(tenant_id) as db:
+        os_ = _dict(_load(db, tenant_id, numero, user), tenant_id)
+        row = db.query(ChecklistModel).filter_by(tenant_id=tenant_id, numero_os=os_['numero']).first()
+        return {'os': {k: os_.get(k) for k in _CAMPOS_CABECALHO},
+                'versao': row.versao if row else 0,
+                'atualizado_em': row.atualizado_em if row else None,
+                'dados': json.loads(row.dados_json) if row else {}}
+
+
+def salvar_checklist(tenant_id, numero, dados, versao, token=None):
+    user = authorize('os.read', token, tenant_id)
+    if not ({'os.write', 'os.work'} & permissions_for(user['role'])):
+        raise PermissionError('Seu perfil pode apenas consultar o checklist.')
+    with tenant_session(tenant_id) as db:
+        db.execute(text('BEGIN IMMEDIATE'))
+        os_ = _dict(_load(db, tenant_id, numero, user), tenant_id)
+        anexadas = set(os_.get('fotos') or [])
+        for foto in dados.get('fotos', []):
+            if foto['ident'] not in anexadas:
+                raise ValueError('Foto não anexada a esta OS.')
+        row = db.query(ChecklistModel).filter_by(tenant_id=tenant_id, numero_os=os_['numero']).first()
+        if (row.versao if row else 0) != versao:
+            raise ConflitoChecklist('O checklist foi alterado por outra pessoa. Recarregue antes de salvar.')
+        if row is None:
+            row = new_tenant_row(ChecklistModel, numero_os=os_['numero'], versao=0)
+            db.add(row)
+        row.versao = versao + 1
+        row.atualizado_em = datetime.now(timezone.utc).isoformat()
+        row.atualizado_por = user['id']
+        row.dados_json = json.dumps(dados, ensure_ascii=False)
+        _event(db, user, 'checklist_salvo', os_['numero'])
+        db.commit()
+        return {'versao': row.versao, 'atualizado_em': row.atualizado_em, 'dados': dados}

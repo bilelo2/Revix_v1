@@ -173,7 +173,7 @@ def localizar_para_servir(tenant_id, arquivo):
         return None
     if (not isinstance(arquivo, str) or not arquivo or len(arquivo) > 255
             or arquivo in ('.', '..') or '\x00' in arquivo
-            or any(ch in arquivo for ch in '/\:')):
+            or any(ch in arquivo for ch in '/\\:')):
         return None
     base = tenant_dir(tid)
     try:

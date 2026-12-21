@@ -137,7 +137,7 @@ class TechnicalFotosFase3Tests(unittest.TestCase):
                           headers=self.a['headers'],
                           files={'files': ('texto.gif', b'GIF89a-invalido', 'image/gif')})
         self.assertEqual(invalido.status_code, 422, invalido.text)
-        muitos = [('f%d.png' % i, _png(), 'image/png') for i in range(21)]
+        muitos = [('f%d.png' % i, _png(), 'image/png') for i in range(41)]
         excedeu = c.post('/api/orders/%s/photos' % self.os_atribuida['numero'],
                          headers=self.a['headers'], files=[('files', f) for f in muitos])
         self.assertEqual(excedeu.status_code, 422, excedeu.text)

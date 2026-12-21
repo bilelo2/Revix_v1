@@ -24,7 +24,7 @@ SOURCES = {'acessos': Path(AUTH_DB_PATH), 'oficina': Path(DB_PATH)}
 # Tabelas de domínio com tenant_id (a tabela fotos passa a existir na 002).
 SHOP_TENANT_TABLES = ('ordens_servico', 'livro_caixa', 'bg_recebimentos', 'bg_eventos',
                       'bg_sequencias', 'nfse_prestador_config', 'nfse_documento_os',
-                      'agenda_contas', 'fotos')
+                      'agenda_contas', 'fotos', 'checklists')
 AUTH_TENANT_TABLES = ('users', 'sessions', 'audit', 'password_recovery', 'tenant_config')
 
 GLOBAL_BACKUP_DENIED = ('Backup global contém dados de todas as oficinas: acesso restrito '
