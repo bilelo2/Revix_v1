@@ -91,3 +91,18 @@ label{font-size:12px}.btn.small{font-size:12px}.online{color:#3d6a4e}.person .bt
 .login-brand img.login-logo{width:min(360px,100%);height:auto;object-fit:contain;margin-bottom:8px}
 .brand img{border-radius:8px}
 @media(max-width:770px){.login-brand img.login-logo{display:block;width:200px;margin:0 0 10px}}
+
+/* Checklist IG-01 */
+.chk-barra{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #e9edf4;border-radius:11px;padding:10px 14px;margin:14px 0;font-size:13px}
+.chk-barra>div{display:flex;flex-wrap:wrap;gap:8px}.txt-a{color:#855410}.txt-r{color:#b3161d}
+.panel{margin-bottom:16px}textarea{font:inherit;border:1px solid #dce3ec;border-radius:8px;padding:11px 12px;color:#27354a;resize:vertical}
+.chk-secao summary{cursor:pointer;display:flex;justify-content:space-between;min-height:32px;align-items:center}
+.chk-secao h4,.panel h4{margin:16px 0 8px;font-size:13px}
+.chk-lista{list-style:none;margin:0;padding:0}.chk-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f5}
+.chk-nome{flex:1;min-width:200px;font-size:13px}.chk-nome b{color:#5b6578;margin-right:4px}
+.chk-estados{display:flex;gap:5px}.chk-op{min-width:40px;min-height:40px;border:1px solid #dce3ec;background:#fff;border-radius:8px;font-weight:800;font-size:12px;color:#4a586b}
+.chk-op.op-C[aria-pressed=true]{background:#0f6c3d;border-color:#0f6c3d;color:#fff}.chk-op.op-A[aria-pressed=true]{background:#855410;border-color:#855410;color:#fff}
+.chk-op.op-R[aria-pressed=true]{background:#b3161d;border-color:#b3161d;color:#fff}.chk-op.op-NA[aria-pressed=true],.chk-op.op-NV[aria-pressed=true]{background:#4a586b;border-color:#4a586b;color:#fff}
+.chk-detalhe{display:flex;flex-wrap:wrap;gap:8px;width:100%}.chk-detalhe input:first-child{flex:2;min-width:180px}.chk-detalhe input{flex:1}
+.chk-fotos{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.chk-fotos li{display:grid;gap:6px}.chk-fotos img{width:100%;height:130px;object-fit:cover;border-radius:9px}.chk-medida{width:80px}

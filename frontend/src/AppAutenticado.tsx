@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
 import Finance from './pages/Finance';
 import UsersPage from './pages/Users';
+import Checklist from './pages/Checklist';
 import Audit from './pages/Audit';
 import PlatformTenants from './pages/PlatformTenants';
 
@@ -298,6 +299,7 @@ export default function AppAutenticado() {
         onNew={openNew}
         onOpen={openOrder}
         onDelete={numero => void action(() => del('/orders/' + numero), 'OS excluída')} />}
+      {page === 'checklist' && can('os.read') && <Checklist can={can} role={tokenUser.role} userName={tokenUser.name} branding={activeBranding} notify={notify} />}
       {page === 'finance' && can('finance.read') && <Finance isAdmin={tokenUser.role === 'administrador'} summary={summary} entries={entries} payments={payments}
         orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} can={can} newEntry={newEntry} setNewEntry={setNewEntry}
         newPayment={newPayment} setNewPayment={setNewPayment} action={action} />}

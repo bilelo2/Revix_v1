@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, ChevronRight, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
+import { Building2, ChevronRight, ClipboardCheck, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
 import { roleLabel } from '../ux';
 import type { Branding, User } from '../types';
 
@@ -18,6 +18,7 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
   const nav = [
     { id: 'dashboard', name: 'Visão geral', icon: LayoutDashboard, visible: can('os.read') && !user.is_platform },
     { id: 'orders', name: 'Ordens de serviço', icon: ClipboardList, visible: can('os.read') && !user.is_platform },
+    { id: 'checklist', name: 'Checklist', icon: ClipboardCheck, visible: can('os.read') && !user.is_platform },
     { id: 'finance', name: 'Financeiro', icon: Wallet, visible: can('finance.read') && !user.is_platform },
     { id: 'users', name: 'Usuários', icon: Users, visible: user.role === 'administrador' && !user.is_platform },
     { id: 'audit', name: 'Auditoria', icon: ShieldCheck, visible: can('backup') && !user.is_platform },
