@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +84,10 @@ fun PhotoViewer(
     onClose: () -> Unit,
 ) {
     if (items.isEmpty()) return
-    val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, items.lastIndex)) { items.size }
+    // A lista pode mudar com o visor aberto (sincronização, atualização da OS):
+    // contagem, chave e página precisam ler sempre a versão atual.
+    val current by rememberUpdatedState(items)
+    val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, items.lastIndex)) { current.size }
     var zoomed by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -100,9 +104,11 @@ fun PhotoViewer(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
                 userScrollEnabled = !zoomed,
-                key = { items[it].key },
+                key = { current.getOrNull(it)?.key ?: it },
             ) { page ->
-                ZoomablePhoto(items[page], loader, onZoomChanged = { if (pager.currentPage == page) zoomed = it })
+                current.getOrNull(page)?.let { item ->
+                    ZoomablePhoto(item, loader, onZoomChanged = { if (pager.currentPage == page) zoomed = it })
+                }
             }
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)
@@ -112,13 +118,14 @@ fun PhotoViewer(
             ) {
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Fechar", tint = Color.White) }
                 Text(
-                    "${pager.currentPage + 1}/${items.size}",
+                    "${pager.currentPage.coerceAtMost(items.lastIndex) + 1}/${items.size}",
                     color = Color.White,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 )
                 IconButton(onClick = {
                     scope.launch {
-                        shareError = !sharePhoto(context, items[pager.currentPage], loader)
+                        val item = current.getOrNull(pager.currentPage)
+                        shareError = item == null || !sharePhoto(context, item, loader)
                     }
                 }) { Icon(Icons.Default.Share, "Compartilhar foto", tint = Color.White) }
             }
