@@ -68,6 +68,28 @@ class ChecklistTests(unittest.TestCase):
             'fotos': [{'ident': ident, 'tipo': 'entrada', 'legenda': 'Vista frontal'}]}})
         self.assertEqual(r.status_code, 200, r.text)
 
+    def test_documentos_imprimiveis(self):
+        os_ = criar_os(self.c, self.a, '<b>Ana</b>',
+                       servicos_lista=[{'descricao': 'Alinhamento', 'qtd': 1, 'valor_unitario': 1234.5}])
+        up = self.c.post('/api/orders/%s/photos' % os_['numero'], headers=self.h,
+                         files=[('files', ('a.png', _png(), 'image/png'))])
+        self.c.put(self._url(os_), headers=self.h, json={'versao': 0, 'dados': {
+            'itens': {'77': {'estado': 'R'}},
+            'fotos': [{'ident': up.json()['fotos'][0], 'tipo': 'problema', 'legenda': 'Gasta'}]}})
+        base = '/api/orders/%s/print/' % os_['numero']
+        for tipo in ('os', 'checklist', 'relatorio'):
+            r = self.c.get(base + tipo, headers=self.h)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn('<b>Ana</b>', r.text)
+            self.assertIn('&lt;b&gt;Ana', r.text)
+        rel = self.c.get(base + 'relatorio', headers=self.h).text
+        for trecho in ('R$ 1.234,50', 'Pastilhas dianteiras', 'FOTO 01', 'data:image/jpeg;base64,'):
+            self.assertIn(trecho, rel)
+        self.assertNotIn('1.234,50', self.c.get(base + 'checklist', headers=self.h).text)
+        self.assertEqual(self.c.get(base + 'outro', headers=self.h).status_code, 404)
+        self.assertEqual(self.c.get(base + 'os', headers=self.mec['headers']).status_code, 403)
+        self.assertEqual(self.c.get(base + 'os', headers=self.b['headers']).status_code, 404)
+
     def test_isolamento_e_papeis(self):
         os_ = criar_os(self.c, self.a, 'Chk Iso', status='EM EXECUÇÃO')
         self.assertEqual(self.c.get(self._url(os_), headers=self.b['headers']).status_code, 404)

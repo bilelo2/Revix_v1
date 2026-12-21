@@ -28,6 +28,7 @@ import fiscal_registry as fiscal
 import fotos_store
 from checklist_catalogo import catalogo as catalogo_checklist
 from checklist_modelos import ChecklistCorpo
+import impressao
 import idempotency
 import portal
 import cep as cep_service
@@ -573,6 +574,20 @@ def checklist_salvar(numero:str,body:ChecklistCorpo,u=Depends(tenant_user('os.re
                                     body.versao,_token(u))
     except svc.ConflitoChecklist as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get('/api/orders/{numero}/print/{tipo}')
+def imprimir_documento(numero:str,tipo:str,u=Depends(tenant_user('os.read'))):
+    if tipo not in impressao.TIPOS:
+        raise NaoEncontrado('Documento inexistente.')
+    # O mecânico não recebe valores: só o checklist.
+    if tipo!='checklist' and u['role']=='mecanico':
+        raise HTTPException(status_code=403,detail='Acesso não autorizado.')
+    tid=u['tenant_id']
+    lido=svc.obter_checklist(tid,numero,_token(u))
+    os_=lido['os'] if tipo=='checklist' else svc.obter_os(tid,numero,_token(u))
+    return HTMLResponse(impressao.documento(tipo,tid,os_,lido['dados'],plataforma.branding_publico(tid)),
+                        headers={'Cache-Control':'no-store'})
 
 
 @app.get('/api/orders/{numero}/technical')
