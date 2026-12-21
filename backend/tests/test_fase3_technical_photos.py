@@ -47,7 +47,7 @@ class TechnicalFotosFase3Tests(unittest.TestCase):
                                     servicos_lista=[{'descricao': 'Servico',
                                                      'qtd': 1, 'valor_unitario': 999}])
         cls.os_alheia = criar_os(cls.c, cls.a, 'OS alheia ' + uuid.uuid4().hex[:8],
-                                 status='EM EXECUÇÃO')
+                                 status='FINALIZADA')
         mecanicos = cls.c.get('/api/mechanics', headers=cls.a['headers']).json()
         cls.mec_id = next(m['id'] for m in mecanicos if m['name'].startswith('Usuario'))
         atribuida = cls.c.put('/api/orders/%s/assign' % cls.os_atribuida['numero'],

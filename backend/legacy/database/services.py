@@ -139,7 +139,8 @@ def _load(db, tenant_id, numero, user):
     obj = db.query(OrdemServicoModel).filter_by(tenant_id=tenant_id, numero=str(numero), excluida=0).first()
     if not obj:
         raise NaoEncontrado('OS não encontrada.')
-    if user['role'] == 'mecanico' and obj.responsavel_id != user['id']:
+    # Mecânico trabalha em qualquer OS ainda aberta, atribuída ou não.
+    if user['role'] == 'mecanico' and normalize_status(obj.status) == 'FINALIZADA':
         raise PermissionError('OS indisponível para seu acesso.')
     return obj
 
@@ -148,19 +149,18 @@ def listar_ordens_servico(tenant_id, token=None):
     user = authorize('os.read', token, tenant_id)
     with tenant_session(tenant_id) as db:
         query = db.query(OrdemServicoModel).filter_by(tenant_id=tenant_id, excluida=0)
-        if user['role'] == 'mecanico':
-            query = query.filter_by(responsavel_id=user['id'])
         rows = [_dict(obj, tenant_id) for obj in query.order_by(OrdemServicoModel.id.desc()).all()]
         if user['role'] == 'mecanico':
-            visible = {'numero','data','status','veic_marca','veic_modelo','veic_placa','veic_cor','veic_km','defeito','diagnostico','versao','responsavel_id'}
-            rows = [{k:v for k,v in row.items() if k in visible} for row in rows]
+            visible = {'numero','data','status','cliente_nome','fotos','veic_marca','veic_modelo','veic_placa','veic_cor','veic_km','defeito','diagnostico','versao','responsavel_id'}
+            rows = [{k:v for k,v in row.items() if k in visible} for row in rows
+                    if row['status'] != 'FINALIZADA']
         return rows
 
 
 def obter_os(tenant_id, numero, token=None):
     user = authorize('os.read', token, tenant_id)
     if user['role'] == 'mecanico':
-        raise PermissionError('Use a consulta técnica das OS atribuídas.')
+        raise PermissionError('Use a consulta técnica da OS.')
     with tenant_session(tenant_id) as db:
         return _dict(_load(db, tenant_id, numero, user), tenant_id)
 
@@ -173,17 +173,17 @@ CAMPOS_TECNICOS = ('numero', 'versao', 'status', 'data', 'responsavel_id',
 
 
 def dados_tecnicos(tenant_id, numero, token=None):
-    """Leitura técnica restrita ao mecânico responsável pela OS."""
+    """Leitura técnica do mecânico: OS aberta, sem dados financeiros."""
     user = authorize('os.read', token, tenant_id)
     if user['role'] != 'mecanico':
-        raise PermissionError('Leitura técnica restrita ao mecânico da OS.')
+        raise PermissionError('Leitura técnica restrita ao mecânico.')
     with tenant_session(tenant_id) as db:
         registro = _dict(_load(db, tenant_id, numero, user), tenant_id)
         return {chave: registro.get(chave) for chave in CAMPOS_TECNICOS}
 
 
 def verificar_os_para_anexo(tenant_id, numero, token=None):
-    """Valida tenant/atribuição antes de gravar anexos, sem expor a OS."""
+    """Valida tenant/acesso antes de gravar anexos, sem expor a OS."""
     user = authorize('os.read', token, tenant_id)
     with tenant_session(tenant_id) as db:
         _load(db, tenant_id, numero, user)
@@ -336,13 +336,17 @@ def atribuir_os(tenant_id, numero, responsavel_id, versao, token=None):
 
 def atualizar_trabalho(tenant_id, numero, diagnostico, status, versao, token=None):
     user = authorize('os.work', token, tenant_id)
-    if status not in {'EM EXECUÇÃO','AGUARDANDO PEÇA','PRONTO'}:
-        raise ValueError('Status técnico inválido.')
     with tenant_session(tenant_id) as db:
         db.execute(text('BEGIN IMMEDIATE'))
         obj = _load(db, tenant_id, numero, user)
-        if normalize_status(obj.status) in {'ORÇAMENTO','FINALIZADA'}:
+        atual = normalize_status(obj.status)
+        if atual == 'FINALIZADA':
             raise ValueError('Esta OS não está liberada para atualização técnica.')
+        # Em orçamento grava só o diagnóstico: aprovar não é papel do mecânico.
+        if atual == 'ORÇAMENTO':
+            status = atual
+        elif status not in {'EM EXECUÇÃO','AGUARDANDO PEÇA','PRONTO'}:
+            raise ValueError('Status técnico inválido.')
         if obj.versao != versao:
             raise ValueError('A OS mudou. Atualize a tela.')
         obj.diagnostico = str(diagnostico)[:20000]

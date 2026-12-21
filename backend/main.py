@@ -592,7 +592,7 @@ def imprimir_documento(numero:str,tipo:str,u=Depends(tenant_user('os.read'))):
 
 @app.get('/api/orders/{numero}/technical')
 def order_technical(numero:str,u=Depends(tenant_user('os.read',roles={'mecanico'}))):
-    """Somente o mecânico responsável; contrato sem nenhum campo financeiro."""
+    """Mecânico, OS não finalizada; contrato sem nenhum campo financeiro."""
     try:
         return svc.dados_tecnicos(u['tenant_id'],numero,_token(u))
     except PermissionError as exc:
@@ -624,7 +624,7 @@ async def order_photos(numero:str, files:list[UploadFile]=File(...),
                        u=Depends(tenant_user('os.read'))):
     """Anexa fotos em IMG_DIR/<tenant_id>/ com publico_no_portal=0.
 
-    Exige ``os.write`` ou ``os.work``; o mecânico só anexa à OS atribuída a ele.
+    Exige ``os.write`` ou ``os.work``; o mecânico só anexa a OS ainda aberta.
     """
     permitido=permissions_for(u['role'])
     if not ({'os.write','os.work'} & permitido):

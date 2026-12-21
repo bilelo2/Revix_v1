@@ -267,7 +267,14 @@ export default function AppAutenticado() {
     if (draft) notify('Rascunho da nova OS recuperado.');
     setEditing(draft ? { ...draft } : { ...emptyOrder }); setShowOrder(true);
   };
-  const openOrder = (o: Order) => { setError(''); setEditing(o); setShowOrder(true); };
+  // A lista do mecânico vem sem contato e sem itens; a janela da OS espera todos os campos.
+  const openOrder = (o: Order) => {
+    setError('');
+    const order = { ...emptyOrder, ...o };
+    // O mecânico não grava "APROVADO": o que a janela mostra precisa ser o que será salvo.
+    if (tokenUser?.role === 'mecanico' && order.status === 'APROVADO') order.status = 'EM EXECUÇÃO';
+    setEditing(order); setShowOrder(true);
+  };
 
   // Mesmo se /tenant/branding falhar, a identidade da oficina vem do próprio login.
   const activeBranding: Branding | null = branding || (tokenUser?.tenant_nome

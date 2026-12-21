@@ -75,7 +75,7 @@ def render_users(store, token):
     store.identity(token, 'usuarios')
     st.title('Gestão de usuários')
     st.caption('Cadastre funcionários, escolha perfis e controle os acessos.')
-    st.caption('Mecânicos acessam somente OS atribuídas. Exclusão e gestão de usuários são exclusivas do administrador.')
+    st.caption('Mecânicos acessam as OS não finalizadas, sem valores. Exclusão e gestão de usuários são exclusivas do administrador.')
     users = store.list_users(token)
     st.dataframe([{'Nome':u['name'], 'Usuário':u['username'], 'Perfil':LABELS[u['role']],
                    'Situação':'Ativo' if u['active'] else 'Desativado'} for u in users], width='stretch', hide_index=True)

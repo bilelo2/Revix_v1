@@ -93,17 +93,11 @@ class ChecklistTests(unittest.TestCase):
     def test_isolamento_e_papeis(self):
         os_ = criar_os(self.c, self.a, 'Chk Iso', status='EM EXECUÇÃO')
         self.assertEqual(self.c.get(self._url(os_), headers=self.b['headers']).status_code, 404)
-        # mecânico sem atribuição não acessa
-        self.assertEqual(self.c.get(self._url(os_), headers=self.mec['headers']).status_code, 403)
         # financeiro lê mas não grava
         self.assertEqual(self.c.get(self._url(os_), headers=self.fin['headers']).status_code, 200)
         self.assertEqual(self.c.put(self._url(os_), headers=self.fin['headers'],
                                     json={'versao': 0, 'dados': {}}).status_code, 403)
-        mid = next(m['id'] for m in self.c.get('/api/mechanics', headers=self.h).json()
-                   if m['name'].startswith('Usuario'))
-        a = self.c.put('/api/orders/%s/assign' % os_['numero'], headers=self.h,
-                       json={'responsavel_id': mid, 'versao': os_['versao']})
-        self.assertEqual(a.status_code, 200, a.text)
+        # mecânico grava em OS aberta mesmo sem atribuição
         r = self.c.put(self._url(os_), headers=self.mec['headers'],
                        json={'versao': 0, 'dados': {'itens': {'1': {'estado': 'C'}}}})
         self.assertEqual(r.status_code, 200, r.text)

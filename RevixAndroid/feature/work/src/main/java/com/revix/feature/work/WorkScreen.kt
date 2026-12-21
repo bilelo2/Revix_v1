@@ -143,7 +143,8 @@ fun WorkScreen(
                         modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.surface, unfocusedContainerColor = c.surface))
                     Text("Status técnico", style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    if (current?.status == "ORÇAMENTO") Text("Em orçamento: o diagnóstico é salvo e o status não muda.")
+                    else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WorkViewModel.TECHNICAL_STATUSES.forEach { option ->
                             FilterChip(selected = state.status == option, onClick = { viewModel.onStatus(option) },

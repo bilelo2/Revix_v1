@@ -105,7 +105,7 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
   const field = (key: keyof Order, label: string, wide = false, extra: { maxLength?: number; transform?: (v: string) => string; placeholder?: string; autoCapitalize?: string } = {}) => {
     const err = errors[key as string];
     return <label className={wide ? 'wide' : ''}>{label}
-      <input name={key as string} value={String(data[key] ?? '')} disabled={!can('os.write')} maxLength={extra.maxLength ?? 120}
+      <input name={key as string} value={String(data[key] ?? '')} disabled={!can('os.write') && !(key === 'diagnostico' && can('os.work'))} maxLength={extra.maxLength ?? 120}
         placeholder={extra.placeholder} autoCapitalize={extra.autoCapitalize} aria-invalid={err ? true : undefined}
         aria-describedby={err ? `err-${key as string}` : undefined}
         onChange={e => { setData({ ...data, [key]: extra.transform ? extra.transform(e.target.value) : e.target.value }); if (err) setErrors({ ...errors, [key as string]: '' }); }} />
@@ -153,8 +153,8 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
       <form onSubmit={submit} noValidate>
         <div className="modal-body" ref={bodyRef}><div className="form-grid">
           <label>Status<select value={data.status} disabled={!can('os.write') && !can('os.work')} onChange={e => setData({ ...data, status: e.target.value })}>
-            {(can('os.write') ? statuses : ['EM EXECUÇÃO', 'AGUARDANDO PEÇA', 'PRONTO']).map(s => <option key={s}>{s}</option>)}
-          </select></label>
+            {(can('os.write') ? statuses : data.status === 'ORÇAMENTO' ? ['ORÇAMENTO'] : ['EM EXECUÇÃO', 'AGUARDANDO PEÇA', 'PRONTO']).map(s => <option key={s}>{s}</option>)}
+          </select>{!can('os.write') && data.status === 'ORÇAMENTO' && <small>Em orçamento: o diagnóstico é salvo e o status não muda.</small>}</label>
           {field('cliente_nome', 'Nome do cliente *')}
           <label>Telefone<input type="tel" inputMode="numeric" placeholder="(86) 99999-9999" maxLength={15} disabled={!can('os.write')}
             value={phoneMask(data.cliente_tel)} onChange={e => setData({ ...data, cliente_tel: phoneMask(e.target.value) })} /></label>
@@ -242,8 +242,10 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
         </div>
 
         <div className="modal-footer">
-          <WhatsAppOrder order={data} branding={branding} />
-          <button className="btn" type="button" onClick={() => printOrder(data, branding)}>Imprimir OS</button>
+          {(can('os.write') || can('finance.read')) && <>
+            <WhatsAppOrder order={data} branding={branding} />
+            <button className="btn" type="button" onClick={() => printOrder(data, branding)}>Imprimir OS</button>
+          </>}
           {onReceive && data.numero && data.status !== 'ORÇAMENTO' && can('finance.write') &&
             <button className="btn" type="button" onClick={() => onReceive(String(data.numero))}>Receber</button>}
           <button className="btn" type="button" onClick={cancel}>Cancelar</button>

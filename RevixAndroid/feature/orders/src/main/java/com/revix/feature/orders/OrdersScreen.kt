@@ -144,7 +144,7 @@ fun OrdersScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (gestao) "Todas as ordens" else "Ordens atribuídas", style = MaterialTheme.typography.titleMedium)
+                        Text(if (gestao) "Todas as ordens" else "Ordens em aberto", style = MaterialTheme.typography.titleMedium)
                         Text(if (state.error != null) "${orders.size} no aparelho" else "${orders.size} de ${state.total}",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
