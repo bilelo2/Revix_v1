@@ -6,6 +6,7 @@ import { printOrder } from '../printOrder';
 import WhatsAppOrder from '../WhatsAppOrder';
 import Modal from './Modal';
 import PhotoGallery from './PhotoGallery';
+import MoneyInput from './MoneyInput';
 import { clearOrderDraft, plateMask, saveOrderDraft, validateOrder } from '../ux';
 
 export type SaveResult = { ok: true } | { ok: false; error?: string };
@@ -223,7 +224,7 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
           {data[type].map((item, i) => <div className="item-row" key={i}>
             <input placeholder="Descrição" aria-label={`Descrição do item ${i + 1}`} maxLength={160} required value={item.descricao} onChange={e => adjust(type, i, 'descricao', e.target.value)} />
             <input type="number" aria-label={`Quantidade do item ${i + 1}`} min="0.01" step="0.01" value={item.qtd} onChange={e => adjust(type, i, 'qtd', e.target.value)} />
-            <input type="number" aria-label={`Valor unitário do item ${i + 1}`} min="0" step="0.01" value={item.valor_unitario} onChange={e => adjust(type, i, 'valor_unitario', e.target.value)} />
+            <MoneyInput aria-label={`Valor unitário do item ${i + 1}`} placeholder="0,00" value={item.valor_unitario} onValue={v => adjust(type, i, 'valor_unitario', String(v))} />
             <button type="button" className="icon-button red" aria-label={`Remover item ${i + 1}`} title="Remover item"
               onClick={() => { if (confirmRemove(item)) setData({ ...data, [type]: data[type].filter((_, j) => i !== j) }); }}><Trash2 size={18} /></button>
           </div>)}
@@ -233,8 +234,8 @@ export default function OrderModal({ order, can, branding, tenantSlug, onClose, 
           <label>Tipo de desconto<select value={data.desconto_tipo || 'valor'} onChange={e => setData({ ...data, desconto_tipo: e.target.value as 'valor' | 'percentual', desconto_valor: 0 })}>
             <option value="valor">Valor fixo (R$)</option><option value="percentual">Percentual (%)</option>
           </select></label>
-          <label>Desconto<input type="number" min="0" max={data.desconto_tipo === 'percentual' ? 100 : sub} step="0.01"
-            value={data.desconto_valor ?? 0} onChange={e => setData({ ...data, desconto_valor: Number(e.target.value) })} /></label>
+          <label>Desconto<MoneyInput placeholder="0,00" value={data.desconto_valor ?? 0}
+            onValue={v => setData({ ...data, desconto_valor: data.desconto_tipo === 'percentual' ? Math.min(v, 100) : v })} /></label>
         </div><div className="discount-summary"><span>Subtotal: {brl(sub)}</span><span>Desconto: − {brl(Math.min(discount, sub))}</span>
           <strong>Total da OS: {brl(finalTotal)}</strong></div></div>}
 

@@ -55,6 +55,8 @@ describe('helpers de usabilidade', () => {
     expect(pageFromHash('#/xx')).toBeNull();
     expect(resolvePage(user(), 'finance')).toBe('dashboard');
     expect(resolvePage(user({ permissions: ['os.read', 'finance.read'] }), 'finance')).toBe('finance');
+    expect(resolvePage(user({ permissions: ['os.read'] }), 'estoque')).toBe('dashboard');
+    expect(resolvePage(user({ permissions: ['os.read', 'estoque.read'] }), 'estoque')).toBe('estoque');
     expect(resolvePage(user({ is_platform: true }), 'orders')).toBe('tenants');
   });
   it('errMsg remove prefixo técnico', () => {

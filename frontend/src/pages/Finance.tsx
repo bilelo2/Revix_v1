@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Download, Plus } from 'lucide-react';
-import { post } from '../api';
+import { Check, Download, Plus, Trash2 } from 'lucide-react';
+import { del, post } from '../api';
 import { brl, formatDate, movementCats, toCsv, type Order } from '../types';
 import FinanceAgenda from '../FinanceAgenda';
 import FinanceIntegrations from '../FinanceIntegrations';
 import { Kpi } from '../components/ui';
+import MoneyInput from '../components/MoneyInput';
 import { currentMonth, monthLabel, monthlyTotals, orderBalance, shiftMonth } from '../ux';
 
 type EntryForm = { tipo: string; categoria: string; descricao: string; valor: number; data: string };
@@ -50,7 +51,8 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
         <Kpi title="Recebido no mês" value={brl(totals.recebido)} helper="Pagamentos de OS no período" />
         <Kpi title="Outras entradas" value={brl(totals.entradas)} helper="Lançamentos de caixa" />
         <Kpi title="Saídas" value={brl(totals.saidas)} helper="Custos e despesas lançados" />
-        <Kpi title="Resultado do mês" value={brl(totals.saldo)} helper="Recebido + entradas − saídas" />
+        <Kpi title={totals.saldo < 0 ? 'Prejuízo do mês' : 'Resultado do mês'} value={brl(Math.abs(totals.saldo))} loss={totals.saldo < 0}
+          helper={totals.saldo < 0 ? 'Saídas maiores que recebido + entradas' : 'Recebido + entradas − saídas'} />
         <Kpi title="OS abertas no mês" value={String(totals.osCriadas)} helper={truncated ? 'Das OS carregadas' : 'Ordens criadas'} />
       </div>
     </section>
@@ -67,8 +69,8 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
           </select>
             <small className="field-hint">{hasQuote ? 'Ordens em ORÇAMENTO não aparecem aqui: aprove a OS para poder receber.' : 'Só aparecem ordens já aprovadas (fora de orçamento).'}</small>
           </label>
-          <label>Valor (R$){selected && <small className="field-hint">Saldo da OS: {brl(balance)}</small>}<input required type="number" min="0.01" step="0.01" value={newPayment.valor || ''}
-            onChange={e => setNewPayment({ ...newPayment, valor: Number(e.target.value) })} /></label>
+          <label>Valor (R$){selected && <small className="field-hint">Saldo da OS: {brl(balance)}</small>}<MoneyInput required placeholder="0,00" value={newPayment.valor}
+            onValue={v => setNewPayment({ ...newPayment, valor: v })} /></label>
           <label>Forma de pagamento<select value={newPayment.metodo} onChange={e => setNewPayment({ ...newPayment, metodo: e.target.value })}>
             {['PIX', 'Dinheiro', 'Cartão', 'Transferência'].map(m => <option key={m}>{m}</option>)}
           </select></label>
@@ -85,8 +87,8 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
           <label>Categoria<select value={newEntry.categoria} onChange={e => setNewEntry({ ...newEntry, categoria: e.target.value })}>
             {movementCats[newEntry.tipo].map(c => <option key={c}>{c}</option>)}
           </select></label>
-          <label>Valor (R$)<input required min="0.01" step="0.01" type="number" value={newEntry.valor || ''}
-            onChange={e => setNewEntry({ ...newEntry, valor: Number(e.target.value) })} /></label>
+          <label>Valor (R$)<MoneyInput required placeholder="0,00" value={newEntry.valor}
+            onValue={v => setNewEntry({ ...newEntry, valor: v })} /></label>
           <label>Data<input required type="date" value={newEntry.data} onChange={e => setNewEntry({ ...newEntry, data: e.target.value })} /></label>
           <label className="wide">Descrição<input value={newEntry.descricao} onChange={e => setNewEntry({ ...newEntry, descricao: e.target.value })} /></label>
         </div>
@@ -99,7 +101,8 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
       <Kpi title="A receber" value={brl(summary.a_receber)} helper="OS aprovadas não quitadas" />
       <Kpi title="Outras entradas" value={brl(summary.outras_entradas)} helper="Lançamentos de entrada" />
       <Kpi title="Custos e tributos" value={brl((summary.custos || 0) + (summary.tributos || 0))} helper="Saídas lançadas" />
-      <Kpi title="Saldo do caixa" value={brl(summary.saldo_caixa)} helper="Recebido + entradas − saídas" />
+      <Kpi title={(summary.saldo_caixa || 0) < 0 ? 'Prejuízo acumulado' : 'Saldo do caixa'} value={brl(Math.abs(summary.saldo_caixa || 0))} loss={(summary.saldo_caixa || 0) < 0}
+        helper={(summary.saldo_caixa || 0) < 0 ? 'Saídas maiores que recebido + entradas' : 'Recebido + entradas − saídas'} />
     </div>
     <div className="dashboard-grid">
       <div className="panel"><div className="panel-title"><h3>Recebimentos de OS</h3>
@@ -110,9 +113,12 @@ export default function Finance({ isAdmin, summary, entries, payments, orders, t
       </div>
       <div className="panel"><div className="panel-title"><h3>Movimentação de caixa</h3>
         <button className="btn small" onClick={() => toCsv(entries, 'bg_caixa.csv')}><Download size={15} /> CSV</button></div>
-        <div className="table-wrap"><table><thead><tr><th>Data</th><th>Categoria</th><th>Tipo</th><th>Valor</th></tr></thead>
+        <div className="table-wrap"><table><thead><tr><th>Data</th><th>Categoria</th><th>Tipo</th><th>Valor</th>{can('finance.write') && <th>Ações</th>}</tr></thead>
           <tbody>{entries.map(p => <tr key={p.id}><td>{formatDate(p.data)}</td>
-            <td>{p.categoria}<small>{p.descricao}</small></td><td>{p.tipo}</td><td>{brl(p.valor)}</td></tr>)}</tbody></table></div>
+            <td>{p.categoria}<small>{p.descricao}</small></td><td>{p.tipo}</td><td>{brl(p.valor)}</td>
+            {can('finance.write') && <td><button className="icon-button red" aria-label={`Excluir movimentação de ${brl(p.valor)} em ${formatDate(p.data)}`} title="Excluir movimentação"
+              onClick={() => { if (window.confirm(`Excluir esta movimentação de ${brl(p.valor)} (${p.categoria})?`)) void action(() => del('/finance/entries/' + p.id), 'Movimentação excluída'); }}><Trash2 size={17} /></button></td>}
+          </tr>)}</tbody></table></div>
       </div>
     </div>
     <FinanceAgenda canWrite={can('finance.write')} />

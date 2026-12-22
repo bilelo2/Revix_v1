@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {api,brl} from './api';
 import {errMsg} from './ux';
+import MoneyInput from './components/MoneyInput';
 export default function FinanceIntegrations(){
  const [bases,setBases]=useState({base_servicos:0,base_pecas:0,aliquota_servicos:0,aliquota_pecas:0});
  const [result,setResult]=useState<any>(null),[error,setError]=useState('');
@@ -15,7 +16,7 @@ export default function FinanceIntegrations(){
  return <div className="finance-forms">
  <form className="panel" onSubmit={async e=>{e.preventDefault();setError('');try{setResult(await api('/finance/tax-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bases)}))}catch(e){setError(errMsg(e))}}}>
  <h3>Simulador de impostos</h3><p className="muted">Informe as alíquotas confirmadas com seu contador. Os valores não são lançados automaticamente no caixa.</p>
- <div className="form-grid">{(['base_servicos','base_pecas','aliquota_servicos','aliquota_pecas'] as const).map(k=><label key={k}>{({base_servicos:'Base de serviços (R$)',base_pecas:'Base de peças (R$)',aliquota_servicos:'Alíquota serviços (%)',aliquota_pecas:'Alíquota peças (%)'})[k]}<input type="number" min="0" max={k.includes('aliquota')?100:undefined} step="0.01" value={bases[k]} onChange={e=>setBases({...bases,[k]:Number(e.target.value)})}/></label>)}</div>
+ <div className="form-grid">{(['base_servicos','base_pecas','aliquota_servicos','aliquota_pecas'] as const).map(k=><label key={k}>{({base_servicos:'Base de serviços (R$)',base_pecas:'Base de peças (R$)',aliquota_servicos:'Alíquota serviços (%)',aliquota_pecas:'Alíquota peças (%)'})[k]}<MoneyInput placeholder="0,00" value={Number(bases[k])||0} onValue={v=>setBases({...bases,[k]:k.includes('aliquota')?Math.min(v,100):v})}/></label>)}</div>
  <button className="btn primary" type="submit">Calcular estimativa</button>{result&&<p style={{marginTop:15}}>Serviços: {brl(result.imposto_servicos)} · Peças: {brl(result.imposto_pecas)}<br/><strong>Total estimado: {brl(result.total_estimado)}</strong><br/><small>{result.aviso}</small></p>}{error&&<div className="alert">{error}</div>}
  </form>
  <form className="panel" onSubmit={async e=>{e.preventDefault();setError('');try{setDraft(await api('/finance/nfse/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nf)}))}catch(e){setError(errMsg(e))}}}>
