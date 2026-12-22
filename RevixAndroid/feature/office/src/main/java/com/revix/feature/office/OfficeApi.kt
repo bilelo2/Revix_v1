@@ -50,6 +50,18 @@ interface OfficeApi {
     @POST("api/finance/entries")
     suspend fun lancar(@Body corpo: NovoLancamento): ResponseBody
 
+    @DELETE("api/finance/entries/{id}")
+    suspend fun excluirLancamento(@Path("id") id: Int): ResponseBody
+
+    @GET("api/estoque/itens")
+    suspend fun estoqueItens(): List<EstoqueItem>
+
+    @POST("api/estoque/movimentos")
+    suspend fun estoqueMovimento(@Body corpo: NovoMovimento): ResponseBody
+
+    @POST("api/estoque/notas")
+    suspend fun estoqueNota(@Body corpo: NovaNota): ResponseBody
+
     @GET("api/finance/payments")
     suspend fun recebimentos(): List<Recebimento>
 

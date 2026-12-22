@@ -93,6 +93,8 @@ class FinanceViewModel @Inject constructor(
         office.lancar(NovoLancamento(tipo, categoria, descricao, valor, Formatos.hoje())).close()
     }
 
+    fun excluirLancamento(id: Int) = executar("Movimentação excluída.") { office.excluirLancamento(id).close() }
+
     fun criarConta(conta: NovaConta) = executar("Conta cadastrada.") { office.criarConta(conta).close() }
     fun pagar(id: Int) = executar("Conta marcada como paga.") { office.pagarConta(id, Baixa(Formatos.hoje())).close() }
     fun excluir(id: Int) = executar("Conta excluída.") { office.excluirConta(id).close() }
@@ -104,6 +106,7 @@ private sealed interface Dialogo {
     data object NovaContaAPagar : Dialogo
     data class Pagar(val conta: Conta) : Dialogo
     data class Excluir(val conta: Conta) : Dialogo
+    data class ExcluirLancamento(val lancamento: Lancamento) : Dialogo
 }
 
 @Composable
@@ -136,6 +139,14 @@ fun FinanceScreen(onBack: () -> Unit, viewModel: FinanceViewModel = hiltViewMode
             viewModel.excluir(d.conta.id)
             fechar()
         }
+        is Dialogo.ExcluirLancamento -> Confirmar(
+            "Excluir movimentação?",
+            "${d.lancamento.categoria} · ${Formatos.moeda(d.lancamento.valor)} em ${Formatos.dataBr(d.lancamento.data)}. Ela sai das somas e dos relatórios.",
+            fechar,
+        ) {
+            viewModel.excluirLancamento(d.lancamento.id)
+            fechar()
+        }
         null -> Unit
     }
 
@@ -159,13 +170,18 @@ fun FinanceScreen(onBack: () -> Unit, viewModel: FinanceViewModel = hiltViewMode
                         Cartao("Resumo") {
                             val r = ui.resumo
                             listOf(
-                                "Saldo do caixa" to r.saldo, "Recebido de OS" to r.recebido,
+                                (if (r.saldo < 0) "Prejuízo acumulado" else "Saldo do caixa") to Math.abs(r.saldo),
+                                "Recebido de OS" to r.recebido,
                                 "Outras entradas" to r.outrasEntradas, "Custos" to r.custos,
                                 "Tributos" to r.tributos, "A receber" to r.aReceber,
                             ).forEach { (nome, valor) ->
                                 Row {
                                     Text(nome, Modifier.weight(1f))
-                                    Text(Formatos.moeda(valor), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        Formatos.moeda(valor), fontWeight = FontWeight.Bold,
+                                        color = if (nome == "Prejuízo acumulado") MaterialTheme.colorScheme.error
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
                             }
                         }
@@ -185,6 +201,9 @@ fun FinanceScreen(onBack: () -> Unit, viewModel: FinanceViewModel = hiltViewMode
                                 }
                                 Text((if (l.tipo == "ENTRADA") "+ " else "− ") + Formatos.moeda(l.valor))
                             }
+                            if (viewModel.podeEditar) TextButton(
+                                onClick = { dialogo = Dialogo.ExcluirLancamento(l) }, enabled = !ui.ocupado,
+                            ) { Text("Excluir movimentação") }
                         }
                     }
                 }

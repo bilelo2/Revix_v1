@@ -109,3 +109,37 @@ data class NovoRecebimento(@SerializedName("numero_os") val numeroOs: String, va
 data class NovoLancamento(val tipo: String, val categoria: String, val descricao: String, val valor: Double, val data: String)
 data class NovaConta(val descricao: String, val favorecido: String, val categoria: String, val valor: Double, val vencimento: String)
 data class Baixa(@SerializedName("data_pagamento") val dataPagamento: String)
+
+data class EstoqueItem(
+    val id: Int = 0,
+    val codigo: String = "",
+    val nome: String = "",
+    val unidade: String = "un",
+    val minimo: Double = 0.0,
+    val ativo: Boolean = true,
+    val saldo: Double = 0.0,
+    // Ausentes para quem não vê preços (mecânico).
+    @SerializedName("preco_compra") val precoCompra: Double? = null,
+    @SerializedName("preco_venda") val precoVenda: Double? = null,
+)
+data class NovoMovimento(
+    @SerializedName("item_id") val itemId: Int,
+    val tipo: String,
+    val quantidade: Double,
+    val motivo: String,
+    @SerializedName("os_numero") val osNumero: String = "",
+)
+data class NotaItem(
+    @SerializedName("item_id") val itemId: Int,
+    val quantidade: Double,
+    @SerializedName("preco_unitario") val precoUnitario: Double,
+)
+data class NovaNota(
+    val fornecedor: String,
+    val numero: String,
+    val serie: String,
+    @SerializedName("data_emissao") val dataEmissao: String,
+    @SerializedName("data_entrada") val dataEntrada: String,
+    @SerializedName("valor_total") val valorTotal: Double,
+    val itens: List<NotaItem>,
+)

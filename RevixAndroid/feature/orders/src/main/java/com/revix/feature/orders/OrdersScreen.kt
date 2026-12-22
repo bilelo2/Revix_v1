@@ -45,6 +45,7 @@ fun OrdersScreen(
     gestao: Boolean = false,
     onNovaOs: (() -> Unit)? = null,
     onFinanceiro: (() -> Unit)? = null,
+    onEstoque: (() -> Unit)? = null,
     viewModel: OrdersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -66,6 +67,13 @@ fun OrdersScreen(
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(6.dp))
                             Text("Nova OS")
+                        }
+                    }
+                    onEstoque?.let {
+                        TextButton(onClick = it, colors = cores) {
+                            Icon(Icons.Default.Build, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Estoque")
                         }
                     }
                     onFinanceiro?.let {
