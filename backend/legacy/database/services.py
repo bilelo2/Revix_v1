@@ -392,7 +392,22 @@ def listar_livro_caixa(tenant_id, token=None):
     authorize('finance.read', token, tenant_id)
     with tenant_session(tenant_id) as db:
         return [m.to_dict() for m in db.query(LivroCaixaModel)
-                .filter_by(tenant_id=tenant_id).order_by(LivroCaixaModel.id.desc())]
+                .filter_by(tenant_id=tenant_id, excluida=0).order_by(LivroCaixaModel.id.desc())]
+
+
+def excluir_lancamento_caixa(tenant_id, lancamento_id, token=None):
+    """Exclusão lógica: some das listas e somas; o evento fica na auditoria."""
+    user = authorize('finance.write', token, tenant_id)
+    with tenant_session(tenant_id) as db:
+        db.execute(text('BEGIN IMMEDIATE'))
+        obj = db.query(LivroCaixaModel).filter_by(
+            tenant_id=tenant_id, id=lancamento_id, excluida=0).first()
+        if not obj:
+            raise NaoEncontrado('Lançamento não encontrado.')
+        obj.excluida = 1
+        _event(db, user, 'caixa_excluido', obj.id)
+        db.commit()
+    return True
 
 
 def adicionar_lancamento_caixa(tenant_id, tipo, categoria, descricao, valor, data_str, token=None):

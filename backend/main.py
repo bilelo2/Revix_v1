@@ -26,6 +26,7 @@ from integracoes_financeiras import calcular_impostos, preparar_nfse
 from fiscal_certificado import verificar_certificado
 import fiscal_registry as fiscal
 import fotos_store
+from database import estoque
 from checklist_catalogo import catalogo as catalogo_checklist
 from checklist_modelos import ChecklistCorpo
 import impressao
@@ -661,6 +662,74 @@ def remover_foto_os(numero:str,arquivo:str,u=Depends(tenant_user('os.read'))):
     return {'numero':numero, 'fotos':fotos, 'total':len(fotos)}
 
 
+class EstoqueItem(BaseModel):
+    codigo:str=Field(min_length=1, max_length=40)
+    nome:str=Field(min_length=1, max_length=200)
+    unidade:str=Field(default='un', max_length=10)
+    preco_compra:float=Field(default=0, ge=0)
+    preco_venda:float=Field(default=0, ge=0)
+    minimo:float=Field(default=0, ge=0)
+    ativo:bool=True
+class EstoqueNotaItem(BaseModel):
+    item_id:int
+    quantidade:float
+    preco_unitario:float=Field(ge=0)
+    preco_venda:float|None=Field(default=None, ge=0)
+class EstoqueNota(BaseModel):
+    fornecedor:str=Field(min_length=1, max_length=200)
+    numero:str=Field(min_length=1, max_length=40)
+    serie:str=Field(default='', max_length=10)
+    data_emissao:str
+    data_entrada:str
+    valor_total:float=Field(ge=0)
+    observacao:str=Field(default='', max_length=2000)
+    itens:list[EstoqueNotaItem]=Field(min_length=1, max_length=200)
+class EstoqueMov(BaseModel):
+    item_id:int
+    tipo:Literal['SAIDA','AJUSTE']
+    quantidade:float
+    motivo:str=Field(min_length=1, max_length=300)
+    os_numero:str=Field(default='', max_length=20)
+    data:str|None=None
+
+
+@app.get('/api/estoque/itens')
+def estoque_itens(u=Depends(tenant_user('estoque.read'))):
+    return estoque.listar_itens(u['tenant_id'],_token(u))
+@app.post('/api/estoque/itens')
+def estoque_item_novo(body:EstoqueItem,u=Depends(tenant_user('estoque.precos'))):
+    return estoque.salvar_item(u['tenant_id'],body.model_dump(),None,_token(u))
+@app.put('/api/estoque/itens/{item_id}')
+def estoque_item_editar(item_id:int,body:EstoqueItem,u=Depends(tenant_user('estoque.precos'))):
+    return estoque.salvar_item(u['tenant_id'],body.model_dump(),item_id,_token(u))
+@app.post('/api/estoque/movimentos')
+def estoque_movimento(body:EstoqueMov,u=Depends(tenant_user('estoque.move'))):
+    return estoque.movimentar(u['tenant_id'],body.model_dump(),_token(u))
+@app.get('/api/estoque/notas')
+def estoque_notas(u=Depends(tenant_user('estoque.precos'))):
+    return estoque.listar_notas(u['tenant_id'],_token(u))
+@app.post('/api/estoque/notas')
+def estoque_nota_nova(body:EstoqueNota,u=Depends(tenant_user('estoque.precos'))):
+    return estoque.registrar_nota(u['tenant_id'],body.model_dump(),_token(u))
+@app.delete('/api/estoque/notas/{nota_id}')
+def estoque_nota_excluir(nota_id:int,u=Depends(tenant_user('estoque.precos'))):
+    estoque.excluir_nota(u['tenant_id'],nota_id,_token(u));return {'ok':True}
+@app.get('/api/estoque/relatorios/posicao')
+def estoque_rel_posicao(u=Depends(tenant_user('estoque.precos'))):
+    return estoque.relatorio_posicao(u['tenant_id'],_token(u))
+@app.get('/api/estoque/relatorios/abaixo-minimo')
+def estoque_rel_minimo(u=Depends(tenant_user('estoque.precos'))):
+    return estoque.relatorio_abaixo_minimo(u['tenant_id'],_token(u))
+@app.get('/api/estoque/relatorios/movimentos')
+def estoque_rel_movimentos(request:Request,u=Depends(tenant_user('estoque.precos'))):
+    q=request.query_params
+    return estoque.relatorio_movimentos(u['tenant_id'],_token(u),q.get('de'),q.get('ate'),q.get('item_id'))
+@app.get('/api/estoque/relatorios/notas')
+def estoque_rel_notas(request:Request,u=Depends(tenant_user('estoque.precos'))):
+    q=request.query_params
+    return estoque.relatorio_notas(u['tenant_id'],_token(u),q.get('de'),q.get('ate'),q.get('fornecedor'))
+
+
 @app.get('/api/cep/{cep}')
 def consultar_cep(cep:str,u=Depends(tenant_user('os.read'))):
     """Proxy autenticado, com cache e contrato estável; sem chaves/segredos."""
@@ -816,6 +885,9 @@ def totals(u=Depends(tenant_user('finance.read'))):
 @app.get('/api/finance/entries')
 def entries(u=Depends(tenant_user('finance.read'))):
     return svc.listar_livro_caixa(u['tenant_id'],_token(u))
+@app.delete('/api/finance/entries/{lancamento_id}')
+def delete_entry(lancamento_id:int,u=Depends(tenant_user('finance.write'))):
+    svc.excluir_lancamento_caixa(u['tenant_id'],lancamento_id,_token(u));return {'ok':True}
 @app.post('/api/finance/entries')
 def add_entry(body:Entry,u=Depends(tenant_user('finance.write'))):
     return svc.adicionar_lancamento_caixa(u['tenant_id'],body.tipo,body.categoria,body.descricao,body.valor,body.data,_token(u))

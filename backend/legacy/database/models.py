@@ -141,6 +141,7 @@ class LivroCaixaModel(TenantMixin, Base):
     categoria = Column(String(50), nullable=False)
     descricao = Column(String(200))
     valor = Column(Float, default=0.0)
+    excluida = Column(Integer, default=0, nullable=False, server_default='0')
 
     def to_dict(self):
         return {
@@ -187,6 +188,50 @@ class ChecklistModel(TenantMixin, Base):
     dados_json = Column(Text, nullable=False, default='{}')
 
 
+class EstoqueItemModel(TenantMixin, Base):
+    __tablename__ = 'estoque_itens'
+    __table_args__ = (UniqueConstraint('tenant_id', 'codigo', name='uq_estoque_tenant_codigo'),)
+    id = Column(Integer, primary_key=True)
+    codigo = Column(String(40), nullable=False)
+    nome = Column(String(200), nullable=False)
+    unidade = Column(String(10), nullable=False, default='un')
+    preco_compra_cent = Column(Integer, nullable=False, default=0)
+    preco_venda_cent = Column(Integer, nullable=False, default=0)
+    minimo_milli = Column(Integer, nullable=False, default=0)
+    ativo = Column(Integer, nullable=False, default=1)
+
+
+class EstoqueNotaModel(TenantMixin, Base):
+    __tablename__ = 'estoque_notas'
+    id = Column(Integer, primary_key=True)
+    fornecedor = Column(String(200), nullable=False)
+    numero = Column(String(40), nullable=False)
+    serie = Column(String(10), nullable=False, default='')
+    data_emissao = Column(String(20), nullable=False)
+    data_entrada = Column(String(20), nullable=False, index=True)
+    valor_total_cent = Column(Integer, nullable=False)
+    observacao = Column(Text, default='')
+    excluida = Column(Integer, nullable=False, default=0)
+    criada_por = Column(Integer, nullable=False, default=0)
+
+
+class EstoqueMovimentoModel(TenantMixin, Base):
+    """Saldo do item = soma de ``quantidade_milli`` dos movimentos não excluídos."""
+    __tablename__ = 'estoque_movimentos'
+    __table_args__ = (Index('ix_estoque_mov_tenant_item', 'tenant_id', 'item_id'),)
+    id = Column(Integer, primary_key=True)
+    item_id = Column(Integer, nullable=False)
+    tipo = Column(String(10), nullable=False)
+    quantidade_milli = Column(Integer, nullable=False)
+    preco_cent = Column(Integer, nullable=False, default=0)
+    data = Column(String(20), nullable=False, index=True)
+    nota_id = Column(Integer)
+    motivo = Column(String(300), nullable=False, default='')
+    os_numero = Column(String(20), default='')
+    usuario_id = Column(Integer, nullable=False, default=0)
+    excluido = Column(Integer, nullable=False, default=0)
+
+
 class SequenciaModel(Base):
     __tablename__ = 'bg_sequencias'
     # Chave composta: cada tenant numera suas OS independentemente.
@@ -231,9 +276,13 @@ migrate_fotos(AUTH_DB_PATH, DB_PATH)
 
 register_tenant_models([
     OrdemServicoModel, LivroCaixaModel, RecebimentoModel, EventoModel,
-    SequenciaModel, ChecklistModel,
+    SequenciaModel, ChecklistModel, EstoqueItemModel, EstoqueNotaModel, EstoqueMovimentoModel,
 ])
 Base.metadata.create_all(engine)
+# Colunas novas em tabelas já existentes (create_all não altera tabelas).
+with sqlite3.connect(DB_PATH) as _chk:
+    if 'excluida' not in {r[1] for r in _chk.execute('PRAGMA table_info(livro_caixa)')}:
+        _chk.execute('ALTER TABLE livro_caixa ADD COLUMN excluida INTEGER NOT NULL DEFAULT 0')
 # A 003 roda depois do create_all para encontrar as tabelas mesmo em banco novo.
 migrate_datas(AUTH_DB_PATH, DB_PATH)
 # A 004 cria portal_links e as colunas de texto livre exibidas no portal.

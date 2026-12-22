@@ -27,13 +27,18 @@ from tenant_slug import validar_slug
 _CANONICAL_PERMISSIONS = {
     'administrador': {'inicio', 'os_modulo', 'financeiro', 'usuarios',
                       'os.read', 'os.write', 'os.close', 'os.delete', 'os.assign',
-                      'os.work', 'finance.read', 'finance.write', 'backup'},
+                      'os.work', 'finance.read', 'finance.write', 'backup',
+                      'estoque', 'estoque.read', 'estoque.move', 'estoque.precos'},
     'gerente': {'inicio', 'os_modulo', 'financeiro',
                 'os.read', 'os.write', 'os.close', 'os.assign',
-                'finance.read', 'finance.write'},
-    'atendimento': {'inicio', 'os_modulo', 'os.read', 'os.write'},
-    'mecanico': {'inicio', 'os_modulo', 'os.read', 'os.work'},
-    'financeiro': {'inicio', 'financeiro', 'os.read', 'finance.read', 'finance.write'},
+                'finance.read', 'finance.write',
+                'estoque', 'estoque.read', 'estoque.move', 'estoque.precos'},
+    'atendimento': {'inicio', 'os_modulo', 'os.read', 'os.write',
+                    'estoque', 'estoque.read', 'estoque.move', 'estoque.precos'},
+    'mecanico': {'inicio', 'os_modulo', 'os.read', 'os.work',
+                 'estoque', 'estoque.read', 'estoque.move'},
+    'financeiro': {'inicio', 'financeiro', 'os.read', 'finance.read', 'finance.write',
+                   'estoque', 'estoque.read', 'estoque.move', 'estoque.precos'},
 }
 SESSION_SECONDS = 8 * 60 * 60
 IDLE_SECONDS = 30 * 60
