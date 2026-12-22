@@ -274,9 +274,33 @@ from migrations.portal import migrate_portal  # noqa: E402
 migrate(AUTH_DB_PATH, DB_PATH)
 migrate_fotos(AUTH_DB_PATH, DB_PATH)
 
+class NotificacaoModel(TenantMixin, Base):
+    """Aviso gravado no servidor; quem pode ver é decidido por ``permissao``."""
+    __tablename__ = 'notificacoes'
+    __table_args__ = (UniqueConstraint('tenant_id', 'chave', name='uq_notif_tenant_chave'),)
+    id = Column(Integer, primary_key=True)
+    tipo = Column(String(30), nullable=False)
+    titulo = Column(String(200), nullable=False)
+    texto = Column(String(400), nullable=False, default='')
+    os_numero = Column(String(20), nullable=False, default='')
+    permissao = Column(String(30), nullable=False)
+    autor_id = Column(Integer, nullable=False, default=0)
+    chave = Column(String(80), nullable=True)  # só dos avisos que não podem repetir
+    criada_em = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class NotificacaoLeituraModel(TenantMixin, Base):
+    __tablename__ = 'notificacoes_lidas'
+    __table_args__ = (UniqueConstraint('tenant_id', 'notificacao_id', 'usuario_id', name='uq_notif_lida'),)
+    id = Column(Integer, primary_key=True)
+    notificacao_id = Column(Integer, nullable=False, index=True)
+    usuario_id = Column(Integer, nullable=False)
+
+
 register_tenant_models([
     OrdemServicoModel, LivroCaixaModel, RecebimentoModel, EventoModel,
     SequenciaModel, ChecklistModel, EstoqueItemModel, EstoqueNotaModel, EstoqueMovimentoModel,
+    NotificacaoModel, NotificacaoLeituraModel,
 ])
 Base.metadata.create_all(engine)
 # Colunas novas em tabelas já existentes (create_all não altera tabelas).

@@ -108,3 +108,10 @@ label{font-size:12px}.btn.small{font-size:12px}.online{color:#3d6a4e}.person .bt
 .chk-fotos li{display:grid;gap:6px}.chk-fotos img{width:100%;height:130px;object-fit:cover;border-radius:9px}.chk-medida{width:80px}
 
 .kpi.loss{border-color:#f0b8b8;background:#fff5f5}.kpi.loss strong,.kpi.loss span{color:#c0392b}
+
+/* Sino de avisos */
+.notif{position:relative}.notif-badge{position:absolute;top:1px;right:1px;min-width:17px;height:17px;border-radius:9px;background:#c93d4a;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.notif-painel{position:absolute;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #e3e8f0;border-radius:13px;box-shadow:0 12px 40px #1d2c4733;z-index:30}
+.notif-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 14px;border-bottom:1px solid #edf0f5;position:sticky;top:0;background:#fff}
+.notif-painel ul{list-style:none;margin:0;padding:0}.notif-item{display:grid;gap:3px;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f4f8;background:#fff;padding:12px 14px}
+.notif-item:hover{background:#f4f7fd}.notif-item.nova{background:#eef3ff;border-left:3px solid #3159cf}.notif-item strong{font-size:13px;color:#1f2d46}.notif-item span{font-size:12px;color:var(--muted)}.notif-item small{font-size:11px}

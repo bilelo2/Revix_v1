@@ -16,6 +16,7 @@ from config import ISS_ALIQUOTA, AUTH_DB_PATH, IMG_DIR
 from security.access import authorize
 from security.store import Store, permissions_for
 from modules.os_helpers import normalize_status
+from database import notificacoes
 from utils.formatters import cents, decimal_value
 from utils.erros import NaoEncontrado
 import re
@@ -298,6 +299,10 @@ def salvar_ou_atualizar_os(tenant_id, dados, token=None):
             db.add(obj)
         db.flush()  # id disponível para vincular a expiração dos links
         _event(db, user, 'os_atualizada' if existing else 'os_criada', obj.numero)
+        if existing:
+            notificacoes.avisar_status(db, user, obj.numero, status_anterior, status)
+        else:
+            notificacoes.avisar_os_criada(db, user, obj.numero, obj.cliente_nome)
         import portal  # Fase 4
         anterior = status_anterior
         if status == 'FINALIZADA':
@@ -382,6 +387,7 @@ def atualizar_trabalho(tenant_id, numero, diagnostico, status, versao, token=Non
         if obj.versao != versao:
             raise ValueError('A OS mudou. Atualize a tela.')
         obj.diagnostico = str(diagnostico)[:20000]
+        notificacoes.avisar_status(db, user, obj.numero, atual, status)
         obj.status = status
         obj.versao += 1
         _event(db, user, 'trabalho_atualizado', obj.numero)

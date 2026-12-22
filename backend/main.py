@@ -26,7 +26,7 @@ from integracoes_financeiras import calcular_impostos, preparar_nfse
 from fiscal_certificado import verificar_certificado
 import fiscal_registry as fiscal
 import fotos_store
-from database import estoque
+from database import estoque, notificacoes
 from checklist_catalogo import catalogo as catalogo_checklist
 from checklist_modelos import ChecklistCorpo
 import impressao
@@ -693,6 +693,15 @@ class EstoqueMov(BaseModel):
     data:str|None=None
 
 
+@app.get('/api/notificacoes')
+def notificacoes_listar(u=Depends(tenant_user('inicio'))):
+    return notificacoes.listar(u['tenant_id'],_token(u))
+@app.post('/api/notificacoes/lidas')
+def notificacoes_todas(u=Depends(tenant_user('inicio'))):
+    notificacoes.marcar_todas(u['tenant_id'],_token(u)); return {'ok':True}
+@app.post('/api/notificacoes/{notificacao_id}/lida')
+def notificacoes_lida(notificacao_id:int,u=Depends(tenant_user('inicio'))):
+    notificacoes.marcar_lida(u['tenant_id'],notificacao_id,_token(u)); return {'ok':True}
 @app.get('/api/estoque/itens')
 def estoque_itens(u=Depends(tenant_user('estoque.read'))):
     return estoque.listar_itens(u['tenant_id'],_token(u))

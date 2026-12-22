@@ -53,6 +53,15 @@ interface OfficeApi {
     @DELETE("api/finance/entries/{id}")
     suspend fun excluirLancamento(@Path("id") id: Int): ResponseBody
 
+    @GET("api/notificacoes")
+    suspend fun avisos(): AvisosResposta
+
+    @POST("api/notificacoes/{id}/lida")
+    suspend fun avisoLido(@Path("id") id: Int): ResponseBody
+
+    @POST("api/notificacoes/lidas")
+    suspend fun avisosLidos(): ResponseBody
+
     @GET("api/estoque/itens")
     suspend fun estoqueItens(): List<EstoqueItem>
 

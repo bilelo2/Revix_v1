@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, ChevronRight, ClipboardCheck, ClipboardList, LayoutDashboard, Package, LogOut, Menu, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
 import { roleLabel } from '../ux';
+import Notificacoes from './Notificacoes';
 import type { Branding, User } from '../types';
 
 export default function Shell({ user, branding, page, menu, children, can, onNavigate, onToggleMenu, onRefresh, onLogout }: {
@@ -47,6 +48,7 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
         <strong>{nav.find(item => item.id === page)?.name}</strong>
       </div>
       <div className="top-actions"><span className="online"><span /> Sistema conectado</span>
+        {!user.is_platform && <Notificacoes onNavigate={onNavigate} />}
         <button className="icon-button" onClick={onRefresh} title="Atualizar" aria-label="Atualizar dados"><RefreshCw size={18} /></button></div>
     </header>
       <section className="content">

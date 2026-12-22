@@ -143,3 +143,14 @@ data class NovaNota(
     @SerializedName("valor_total") val valorTotal: Double,
     val itens: List<NotaItem>,
 )
+
+data class Aviso(
+    val id: Int = 0,
+    val tipo: String = "",
+    val titulo: String = "",
+    val texto: String = "",
+    @SerializedName("os_numero") val osNumero: String = "",
+    @SerializedName("criada_em") val criadaEm: String? = null,
+    val lida: Boolean = false,
+)
+data class AvisosResposta(val itens: List<Aviso> = emptyList(), @SerializedName("nao_lidas") val naoLidas: Int = 0)

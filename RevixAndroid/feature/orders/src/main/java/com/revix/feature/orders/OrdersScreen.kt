@@ -46,6 +46,7 @@ fun OrdersScreen(
     onNovaOs: (() -> Unit)? = null,
     onFinanceiro: (() -> Unit)? = null,
     onEstoque: (() -> Unit)? = null,
+    sino: @Composable () -> Unit = {},
     viewModel: OrdersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -107,6 +108,7 @@ fun OrdersScreen(
                             Text("Revix", style = MaterialTheme.typography.headlineMedium, color = c.inverseOnSurface)
                             Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = c.inversePrimary)
                         }
+                        sino()
                         IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }

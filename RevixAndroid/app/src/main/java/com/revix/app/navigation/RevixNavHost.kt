@@ -13,7 +13,9 @@ import com.revix.feature.auth.ChangePasswordScreen
 import com.revix.feature.auth.LoginScreen
 import com.revix.core.network.ROLE_MECANICO
 import com.revix.feature.office.ChecklistScreen
+import com.revix.feature.office.AvisosScreen
 import com.revix.feature.office.EstoqueScreen
+import com.revix.feature.office.SinoAvisos
 import com.revix.feature.office.FinanceScreen
 import com.revix.feature.office.OsFormScreen
 import com.revix.feature.office.OsScreen
@@ -76,6 +78,7 @@ fun RevixNavHost() {
                 gestao = gate.role != ROLE_MECANICO,
                 onNovaOs = if ("os.write" in gate.permissions) ({ navController.navigate("os_form") }) else null,
                 onFinanceiro = if ("finance.read" in gate.permissions) ({ navController.navigate("finance") }) else null,
+                sino = { SinoAvisos(onClick = { navController.navigate("avisos") }) },
                 onEstoque = if ("estoque.read" in gate.permissions) ({ navController.navigate("estoque") }) else null,
             )
         }
@@ -103,6 +106,18 @@ fun RevixNavHost() {
         }
         composable("checklist/{numero}") {
             ChecklistScreen(onBack = navController::popBackStack)
+        }
+        composable("avisos") {
+            AvisosScreen(
+                onBack = navController::popBackStack,
+                onAbrir = { a ->
+                    when {
+                        a.osNumero.isNotBlank() ->
+                            navController.navigate(if (gate.role == ROLE_MECANICO) "work/${a.osNumero}" else "os/${a.osNumero}")
+                        "finance.read" in gate.permissions -> navController.navigate("finance")
+                    }
+                },
+            )
         }
         composable("estoque") {
             EstoqueScreen(onBack = navController::popBackStack)

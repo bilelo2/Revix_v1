@@ -21,6 +21,10 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.gson)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.hilt.work)
+    ksp(libs.hilt.compiler.androidx)
+    implementation("androidx.core:core-ktx:1.13.1")
 
     testImplementation(libs.junit)
 }
