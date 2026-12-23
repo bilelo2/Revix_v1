@@ -18,6 +18,8 @@ import Checklist from './pages/Checklist';
 import Estoque from './pages/Estoque';
 import Audit from './pages/Audit';
 import PlatformTenants from './pages/PlatformTenants';
+import { PlatformAdmins, PlatformAssinaturas, PlatformDetalhe } from './pages/PlatformPainel';
+import Suporte from './pages/Suporte';
 
 // Aplicação autenticada: carregada apenas fora de /v/ (ver App.tsx).
 const blankEntry = () => ({ tipo: 'SAÍDA', categoria: 'Peças / Insumos', descricao: '', valor: 0, data: dateToday() });
@@ -25,6 +27,8 @@ const blankPayment = () => ({ numero_os: '', valor: 0, metodo: 'PIX', data: date
 
 export default function AppAutenticado() {
   const [tokenUser, setTokenUser] = useState<User | null>(null);
+  const [detalheId, setDetalheId] = useState<number | null>(null);
+  const [assinatura, setAssinatura] = useState<{ situacao: string; dias_para_vencer?: number; bloquear_atraso?: boolean } | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false), [loading, setLoading] = useState(true);
   const [page, setPage] = useState(() => pageFromHash(window.location.hash) || 'dashboard'), [error, setError] = useState(''), [toast, setToast] = useState(''), [menu, setMenu] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]), [allOrders, setAllOrders] = useState<Order[]>([]);
@@ -49,6 +53,10 @@ export default function AppAutenticado() {
   const generationRef = useRef(0); // invalida respostas em voo da oficina anterior
   const permissions = useMemo(() => new Set(tokenUser?.permissions || []), [tokenUser]);
   const can = (permission: string) => permissions.has(permission);
+  useEffect(() => {
+    if (!tokenUser || tokenUser.is_platform || tokenUser.must_change) { setAssinatura(null); return; }
+    api<typeof assinatura>('/assinatura').then(setAssinatura).catch(() => setAssinatura(null));
+  }, [tokenUser?.id, tokenUser?.tenant_slug]);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3500); };
   const isCurrent = (generation: number, slug: string | null) => generationRef.current === generation && activeSlugRef.current === slug;
   // Limpa TODO o estado em cache da oficina: token, dados carregados, filtros,
@@ -297,6 +305,11 @@ export default function AppAutenticado() {
       onLogout={() => void logout()}>
       {error && <div className="alert err-banner" role="alert">{error}<button aria-label="Fechar aviso" onClick={() => setError('')}>×</button></div>}
       <div className="toast-region" role="status" aria-live="polite">{toast && <div className="notice">✓ {toast}</div>}</div>
+      {assinatura && (assinatura.situacao === 'ATRASADA' || assinatura.situacao === 'VENCE_EM_BREVE') &&
+        <div className={'faixa-assinatura ' + (assinatura.situacao === 'ATRASADA' ? 'red' : 'orange')} role="status">
+          {assinatura.situacao === 'ATRASADA'
+            ? `Assinatura em atraso há ${Math.abs(assinatura.dias_para_vencer ?? 0)} dia(s).${assinatura.bloquear_atraso ? ' O acesso poderá ser bloqueado.' : ''} Fale com a plataforma para regularizar.`
+            : `Sua assinatura vence em ${assinatura.dias_para_vencer} dia(s).`}</div>}
       {page === 'dashboard' && <Dashboard payments={payments} orders={allOrders} total={allOrdersTotal} truncated={ordersTruncated} summary={summary} can={can}
         onNew={openNew}
         onOpen={openOrder} />}
@@ -314,8 +327,13 @@ export default function AppAutenticado() {
         newPayment={newPayment} setNewPayment={setNewPayment} action={action} />}
       {page === 'users' && tokenUser.role === 'administrador' && <UsersPage people={people} currentUserId={tokenUser.id} run={runInModal} notify={notify} />}
       {page === 'audit' && can('backup') && <Audit events={events} />}
-      {page === 'tenants' && tokenUser.is_platform && <PlatformTenants isPlatform={!!tokenUser.is_platform}
-        onError={handleError} onNotify={notify} />}
+      {page === 'tenants' && tokenUser.is_platform && <>
+        {detalheId != null && <PlatformDetalhe key={detalheId} id={detalheId} onClose={() => setDetalheId(null)} notify={notify} />}
+        <PlatformTenants isPlatform={!!tokenUser.is_platform} onDetalhe={setDetalheId} onError={handleError} onNotify={notify} /></>}
+      {page === 'assinaturas' && tokenUser.is_platform && <PlatformAssinaturas notify={notify} onAbrirOficina={id => { setDetalheId(id); selectPage('tenants'); }} />}
+      {page === 'admins' && tokenUser.is_platform && <PlatformAdmins notify={notify} />}
+      {page === 'suporte' && (tokenUser.is_platform || ['administrador', 'gerente'].includes(tokenUser.role)) &&
+        <Suporte modo={tokenUser.is_platform ? 'plataforma' : 'oficina'} notify={notify} />}
     </Shell>
     {showOrder && editing && <OrderModal key={editing.numero || 'new'} order={editing} can={can} branding={activeBranding}
       tenantSlug={tokenUser.tenant_slug}

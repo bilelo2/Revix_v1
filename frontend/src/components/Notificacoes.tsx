@@ -43,7 +43,7 @@ export default function Notificacoes({ onNavigate }: { onNavigate: (page: string
   const abrir = async (a: Aviso) => {
     if (!a.lida) { await post(`/notificacoes/${a.id}/lida`, {}).catch(() => {}); carregar(); }
     setAberto(false);
-    onNavigate(a.tipo === 'vencimento' ? 'finance' : 'orders');
+    onNavigate(a.tipo === 'vencimento' ? 'finance' : a.tipo === 'suporte' ? 'suporte' : 'orders');
   };
   const todas = async () => { await post('/notificacoes/lidas', {}).catch(() => {}); carregar(); };
 

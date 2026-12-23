@@ -119,3 +119,19 @@ label{font-size:12px}.btn.small{font-size:12px}.online{color:#3d6a4e}.person .bt
 /* Código da oficina visível */
 .brand .shop-code{margin-top:3px;color:#c4d3ee}.brand .shop-code b{letter-spacing:.3px}
 .shop-pill{background:#eef3ff;color:#2f55c6;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}.shop-pill b{font-weight:800}
+
+/* Painel da plataforma e suporte */
+.status.red{background:#fee8e7;color:#aa2e39}
+.inline-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}.inline-form input:not([type=checkbox]){min-width:180px}
+.check{display:flex;flex-direction:row;align-items:center;gap:8px}.check input{width:auto}
+.btn.danger{background:#c93d4a;color:#fff;border-color:#c93d4a}
+.kpi-small{font-size:15px!important}
+.detalhe-oficina h3,.detalhe-oficina h4{margin:22px 0 10px}.detalhe-oficina h4{font-size:14px}
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#c93d4a;color:#fff;font:700 11px 'DM Sans';padding:0 6px;margin-left:8px;vertical-align:middle}
+.suporte-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:20px;align-items:start}@media(max-width:900px){.suporte-grid{grid-template-columns:1fr}}
+.suporte-lista ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.conv{display:grid;gap:3px;width:100%;text-align:left;border:1px solid #e5ebf5;border-radius:10px;background:#fff;padding:11px 12px}.conv.sel{border-color:#3159cf;background:#f4f7fd}.conv.nova{border-left:4px solid #c93d4a}
+.msgs{display:grid;gap:10px;max-height:46vh;overflow:auto;padding:4px 2px;margin-bottom:14px}
+.msg{max-width:82%;border-radius:12px;padding:9px 12px;background:#f1f4f9}.msg.minha{justify-self:end;background:#e5eeff}.msg p{margin:4px 0 0;white-space:pre-wrap}
+.msg-form{display:flex;gap:10px;align-items:end}.msg-form textarea{flex:1;border:1px solid #dce3ec;border-radius:8px;padding:10px;font:inherit}
+.faixa-assinatura{border-radius:10px;padding:11px 15px;margin-bottom:16px;font-size:13px;font-weight:700}.faixa-assinatura.orange{background:#fff3dc;color:#7a5210}.faixa-assinatura.red{background:#fee8e7;color:#a32c37}

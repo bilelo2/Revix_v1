@@ -94,7 +94,7 @@ export const clearOrderDraft = (slug: string | null | undefined) => {
 };
 
 // ---- Navegação por hash (#/orders) ----------------------------------------
-const PAGES = ['dashboard', 'orders', 'checklist', 'estoque', 'finance', 'users', 'audit', 'tenants'];
+const PAGES = ['dashboard', 'orders', 'checklist', 'estoque', 'finance', 'users', 'audit', 'tenants', 'admins', 'assinaturas', 'suporte'];
 
 export const pageFromHash = (hash: string): string | null => {
   const m = /^#\/?([a-z]+)$/.exec(hash || '');
@@ -103,7 +103,8 @@ export const pageFromHash = (hash: string): string | null => {
 
 export const pageAllowed = (user: User, page: string): boolean => {
   const perms = new Set(user.permissions || []);
-  if (page === 'tenants') return !!user.is_platform;
+  if (page === 'tenants' || page === 'admins' || page === 'assinaturas') return !!user.is_platform;
+  if (page === 'suporte') return !!user.is_platform || user.role === 'administrador' || user.role === 'gerente';
   if (user.is_platform) return false;
   if (page === 'dashboard' || page === 'orders' || page === 'checklist') return perms.has('os.read');
   if (page === 'estoque') return perms.has('estoque.read');

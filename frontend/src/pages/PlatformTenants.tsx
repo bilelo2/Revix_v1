@@ -6,15 +6,15 @@ const initialForm={nome:'',slug:'',adminUsername:'',adminName:'',adminEmail:'',a
 const SLUG_RE=/^[a-z0-9][a-z0-9-]{2,30}$/;
 const RESERVED=new Set(['api','admin','www','v','health']);
 
-type Props={isPlatform:boolean;onError?:(message:string)=>void;onNotify?:(message:string)=>void};
+type Props={isPlatform:boolean;onDetalhe?:(id:number)=>void;onError?:(message:string)=>void;onNotify?:(message:string)=>void};
 
-export default function PlatformTenants({isPlatform,onError,onNotify}:Props){
+export default function PlatformTenants({isPlatform,onDetalhe,onError,onNotify}:Props){
  // A proteção no pai continua existindo; aqui nem o painel é montado sem is_platform.
  if(!isPlatform)return null;
- return <PlatformTenantsPanel onError={onError} onNotify={onNotify}/>;
+ return <PlatformTenantsPanel onDetalhe={onDetalhe} onError={onError} onNotify={onNotify}/>;
 }
 
-function PlatformTenantsPanel({onError,onNotify}:Omit<Props,'isPlatform'>){
+function PlatformTenantsPanel({onDetalhe,onError,onNotify}:Omit<Props,'isPlatform'>){
  const [rows,setRows]=useState<TenantMeta[]>([]);
  const [form,setForm]=useState({...initialForm});
  const [slugEdited,setSlugEdited]=useState(false);
@@ -75,7 +75,7 @@ function PlatformTenantsPanel({onError,onNotify}:Omit<Props,'isPlatform'>){
    </div><button className="btn primary" disabled={busy}><Plus size={17}/> {busy?'Criando…':'Criar oficina'}</button></form>
    <div className="panel"><div className="panel-title"><h3>Oficinas cadastradas</h3><span>{rows.length} no total</span></div>
     <div className="table-wrap"><table><thead><tr><th>Nome</th><th>Código</th><th>Status</th><th>Criada em</th><th>Ações</th></tr></thead><tbody>
-     {rows.map(row=><tr key={row.id}><td><strong>{row.nome}</strong><small>ID {row.id}</small></td><td className="bold-cell">{row.slug}</td><td><span className={'status '+(row.ativo?'green':'gray')}>{row.ativo?'Ativa':'Inativa'}</span></td><td>{row.criado_em?new Date(row.criado_em).toLocaleString('pt-BR'):'—'}</td><td><div className="cell-actions"><button className="btn small" title="Renomear" disabled={busy} onClick={()=>rename(row)}><Pencil size={15}/> Renomear</button><button className="btn small" disabled={busy} onClick={()=>void update(row,{ativo:!row.ativo})}>{row.ativo?<><Ban size={15}/> Desativar</>:<><Check size={15}/> Ativar</>}</button></div></td></tr>)}
+     {rows.map(row=><tr key={row.id}><td><strong>{row.nome}</strong><small>ID {row.id}</small></td><td className="bold-cell">{row.slug}</td><td><span className={'status '+(row.ativo?'green':'gray')}>{row.ativo?'Ativa':'Inativa'}</span></td><td>{row.criado_em?new Date(row.criado_em).toLocaleString('pt-BR'):'—'}</td><td><div className="cell-actions">{onDetalhe&&<button className="btn small primary" onClick={()=>onDetalhe(row.id)}>Detalhes</button>}<button className="btn small" title="Renomear" disabled={busy} onClick={()=>rename(row)}><Pencil size={15}/> Renomear</button><button className="btn small" disabled={busy} onClick={()=>void update(row,{ativo:!row.ativo})}>{row.ativo?<><Ban size={15}/> Desativar</>:<><Check size={15}/> Ativar</>}</button></div></td></tr>)}
     </tbody></table>{rows.length===0&&<div className="empty"><Building2 size={22}/><p>Nenhuma oficina cadastrada.</p></div>}</div>
    </div>
   </div>

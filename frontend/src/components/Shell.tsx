@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, ChevronRight, ClipboardCheck, ClipboardList, LayoutDashboard, Package, LogOut, Menu, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
+import { Building2, CreditCard, LifeBuoy, UserCog, ChevronRight, ClipboardCheck, ClipboardList, LayoutDashboard, Package, LogOut, Menu, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
 import { roleLabel } from '../ux';
 import Notificacoes from './Notificacoes';
 import type { Branding, User } from '../types';
@@ -24,7 +24,11 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
     { id: 'finance', name: 'Financeiro', icon: Wallet, visible: can('finance.read') && !user.is_platform },
     { id: 'users', name: 'Usuários', icon: Users, visible: user.role === 'administrador' && !user.is_platform },
     { id: 'audit', name: 'Auditoria', icon: ShieldCheck, visible: can('backup') && !user.is_platform },
+    { id: 'suporte', name: 'Suporte', icon: LifeBuoy, visible: !user.is_platform && (user.role === 'administrador' || user.role === 'gerente') },
     { id: 'tenants', name: 'Oficinas', icon: Building2, visible: !!user.is_platform },
+    { id: 'assinaturas', name: 'Assinaturas', icon: CreditCard, visible: !!user.is_platform },
+    { id: 'admins', name: 'Administradores', icon: UserCog, visible: !!user.is_platform },
+    { id: 'suporte', name: 'Suporte', icon: LifeBuoy, visible: !!user.is_platform },
   ].filter(item => item.visible);
 
   return <div className="app-shell">
