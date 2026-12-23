@@ -109,3 +109,10 @@ def marcar(tenant_id, user, ids):
             if n.id not in ja and n.permissao in perms:
                 db.add(new_tenant_row(NotificacaoLeituraModel, notificacao_id=n.id, usuario_id=user['id']))
         db.commit()
+
+
+def avisar_oficina(tenant_id, tipo, titulo, texto='', permissao='usuarios'):
+    """Aviso gerado pela plataforma (sem usuário autor) dentro de uma oficina."""
+    with tenant_session(tenant_id) as db:
+        avisar(db, None, tipo, titulo, texto, permissao=permissao)
+        db.commit()

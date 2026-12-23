@@ -34,6 +34,7 @@ import idempotency
 import portal
 import cep as cep_service
 import revix_platform as plataforma
+import painel_plataforma as painel
 
 store = Store(AUTH_DB_PATH)
 @asynccontextmanager
@@ -376,6 +377,8 @@ def setup(body:Init):
     return {'ok':True}
 @app.post('/api/auth/login')
 def login(body:Login):
+    bloqueio=painel.mensagem_bloqueio_login(body.tenant or DEFAULT_TENANT_SLUG)
+    if bloqueio:raise HTTPException(403,bloqueio)
     emitido=store.login(body.tenant or DEFAULT_TENANT_SLUG,body.username,body.password,
                         with_refresh=True)
     if not emitido:raise HTTPException(401,GENERIC_LOGIN_ERROR)
@@ -1197,6 +1200,142 @@ def platform_update_tenant(tenant_id:int,body:TenantUpdate,u=Depends(platform_us
 
 # Bootstrap one-shot do administrador da plataforma, protegido por segredo de
 # instalação. Não exige token (ainda não existe admin) e só funciona uma vez.
+# --- painel da plataforma: oficinas, admins, assinaturas e suporte ------------
+class SuspenderBody(BaseModel):
+    motivo:str=Field(default='',max_length=200)
+class SenhaBody(BaseModel):
+    senha:str=Field(min_length=4,max_length=256)
+    trocar_senha:bool=True
+class NovoAdminPlataforma(BaseModel):
+    username:str
+    nome:str
+    email:str=''
+    senha:str=Field(min_length=4,max_length=256)
+    trocar_senha:bool=True
+class AtivoBody(BaseModel):
+    ativo:bool
+class PlanoBody(BaseModel):
+    nome:str
+    preco:float
+    ativo:bool=True
+class AssinaturaBody(BaseModel):
+    plano_id:int
+    proximo_vencimento:str
+    bloquear_atraso:bool=False
+    dias_tolerancia:int=5
+    observacao:str=''
+class PagamentoBody(BaseModel):
+    valor:float|None=None
+    data:str|None=None
+    referencia:str=''
+class ConversaNova(BaseModel):
+    assunto:str
+    categoria:str
+    texto:str
+class MensagemBody(BaseModel):
+    texto:str
+class StatusConversa(BaseModel):
+    status:str
+
+@app.get('/api/platform/tenants/{tenant_id}/detalhe')
+def platform_detalhe(tenant_id:int,u=Depends(platform_user())):
+    return painel.detalhe_oficina(tenant_id)
+@app.post('/api/platform/tenants/{tenant_id}/suspender')
+def platform_suspender(tenant_id:int,body:SuspenderBody,u=Depends(platform_user())):
+    plataforma.atualizar_tenant(tenant_id,None,False,None)
+    painel.guardar_motivo_suspensao(tenant_id,body.motivo);return {'ok':True}
+@app.post('/api/platform/tenants/{tenant_id}/reativar')
+def platform_reativar(tenant_id:int,u=Depends(platform_user())):
+    plataforma.atualizar_tenant(tenant_id,None,True,None)
+    painel.guardar_motivo_suspensao(tenant_id,'');return {'ok':True}
+@app.post('/api/platform/tenants/{tenant_id}/admins/{user_id}/senha')
+def platform_senha_admin_oficina(tenant_id:int,user_id:int,body:SenhaBody,u=Depends(platform_user())):
+    store.redefinir_senha_admin_oficina(tenant_id,user_id,body.senha,body.trocar_senha,u['id']);return {'ok':True}
+
+@app.get('/api/platform/admins')
+def platform_admins(u=Depends(platform_user())):
+    return store.admins_plataforma()
+@app.post('/api/platform/admins')
+def platform_admin_criar(body:NovoAdminPlataforma,u=Depends(platform_user())):
+    if store.existe_admin_plataforma(body.username):
+        raise HTTPException(status_code=409,detail='Já existe um administrador da plataforma com esse usuário.')
+    store.recuperar_admin_plataforma(body.username,body.nome,body.email,body.senha,body.trocar_senha);return {'ok':True}
+@app.post('/api/platform/admins/{user_id}/ativo')
+def platform_admin_ativo(user_id:int,body:AtivoBody,u=Depends(platform_user())):
+    store.definir_ativo_admin_plataforma(user_id,body.ativo,u['id']);return {'ok':True}
+@app.post('/api/platform/admins/{user_id}/senha')
+def platform_admin_senha(user_id:int,body:SenhaBody,u=Depends(platform_user())):
+    nome=store.username_admin_plataforma(user_id)
+    store.recuperar_admin_plataforma(nome,'','',body.senha,body.trocar_senha,reativar=False);return {'ok':True}
+
+@app.get('/api/platform/planos')
+def platform_planos(u=Depends(platform_user())):
+    return painel.listar_planos()
+@app.post('/api/platform/planos')
+def platform_plano_criar(body:PlanoBody,u=Depends(platform_user())):
+    return painel.salvar_plano(None,body.nome,body.preco,body.ativo)
+@app.put('/api/platform/planos/{plano_id}')
+def platform_plano_editar(plano_id:int,body:PlanoBody,u=Depends(platform_user())):
+    return painel.salvar_plano(plano_id,body.nome,body.preco,body.ativo)
+@app.get('/api/platform/assinaturas')
+def platform_assinaturas(u=Depends(platform_user())):
+    return painel.listar_assinaturas()
+@app.put('/api/platform/tenants/{tenant_id}/assinatura')
+def platform_assinatura(tenant_id:int,body:AssinaturaBody,u=Depends(platform_user())):
+    painel.definir_assinatura(tenant_id,body.plano_id,body.proximo_vencimento,body.bloquear_atraso,
+                              body.dias_tolerancia,body.observacao);return {'ok':True}
+@app.get('/api/platform/tenants/{tenant_id}/pagamentos')
+def platform_pagamentos(tenant_id:int,u=Depends(platform_user())):
+    return painel.listar_pagamentos(tenant_id)
+@app.post('/api/platform/tenants/{tenant_id}/pagamentos')
+def platform_pagamento(tenant_id:int,body:PagamentoBody,u=Depends(platform_user())):
+    return painel.registrar_pagamento(tenant_id,body.valor,body.data,body.referencia,u['id'])
+
+@app.get('/api/platform/suporte/resumo')
+def platform_suporte_resumo(u=Depends(platform_user())):
+    return {'nao_lidas':painel.nao_lidas('plataforma')}
+@app.get('/api/platform/suporte')
+def platform_suporte(status:str|None=None,u=Depends(platform_user())):
+    return painel.listar_conversas(None,status)
+@app.get('/api/platform/suporte/{conversa_id}')
+def platform_suporte_ler(conversa_id:int,u=Depends(platform_user())):
+    return painel.ler_conversa(conversa_id,'plataforma')
+@app.post('/api/platform/suporte/{conversa_id}/mensagens')
+def platform_suporte_responder(conversa_id:int,body:MensagemBody,u=Depends(platform_user())):
+    c=painel.enviar_mensagem(conversa_id,'plataforma',u,body.texto)
+    notificacoes.avisar_oficina(c['tenant_id'],'suporte','Resposta do suporte da plataforma',c['assunto'])
+    return {'ok':True}
+@app.post('/api/platform/suporte/{conversa_id}/status')
+def platform_suporte_status(conversa_id:int,body:StatusConversa,u=Depends(platform_user())):
+    painel.mudar_status(conversa_id,body.status);return {'ok':True}
+
+def _suporte_user():
+    def dependencia(u=Depends(tenant_user('inicio'))):
+        if u['role'] not in ('administrador','gerente'):
+            raise HTTPException(status_code=403,detail='O suporte é do administrador ou do gerente da oficina.')
+        return u
+    dependencia.__name__='suporte_user'
+    dependencia.__tenant_required__=True
+    return dependencia
+@app.get('/api/assinatura')
+def oficina_assinatura(u=Depends(tenant_user('inicio'))):
+    return painel.assinatura_da_oficina(u['tenant_id'])
+@app.get('/api/suporte/resumo')
+def oficina_suporte_resumo(u=Depends(_suporte_user())):
+    return {'nao_lidas':painel.nao_lidas('oficina',u['tenant_id'])}
+@app.get('/api/suporte/conversas')
+def oficina_suporte(u=Depends(_suporte_user())):
+    return painel.listar_conversas(u['tenant_id'])
+@app.post('/api/suporte/conversas')
+def oficina_suporte_abrir(body:ConversaNova,u=Depends(_suporte_user())):
+    return painel.abrir_conversa(u['tenant_id'],u,body.assunto,body.categoria,body.texto)
+@app.get('/api/suporte/conversas/{conversa_id}')
+def oficina_suporte_ler(conversa_id:int,u=Depends(_suporte_user())):
+    return painel.ler_conversa(conversa_id,'oficina',u['tenant_id'])
+@app.post('/api/suporte/conversas/{conversa_id}/mensagens')
+def oficina_suporte_responder(conversa_id:int,body:MensagemBody,u=Depends(_suporte_user())):
+    painel.enviar_mensagem(conversa_id,'oficina',u,body.texto,u['tenant_id']);return {'ok':True}
+
 # Acesso de emergência da plataforma: quem perdeu o usuário ou a senha define
 # BG_PLATFORM_RECOVERY_TOKEN (>= 24 caracteres) no servidor, usa esta rota e
 # depois REMOVE a variável. Sem a variável a rota fica desligada (403).

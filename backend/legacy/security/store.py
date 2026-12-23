@@ -266,7 +266,7 @@ class Store:
                         tenant_id=PLATFORM_TENANT_ID)
             return uid
 
-    def recuperar_admin_plataforma(self, username, nome, email, password, trocar_senha=False):
+    def recuperar_admin_plataforma(self, username, nome, email, password, trocar_senha=False, reativar=True):
         """Acesso de emergência: redefine a senha de um admin da plataforma
         existente (reativando e destrancando) ou cria mais um. Quem chama já
         provou conhecer o segredo de recuperação da instalação."""
@@ -277,8 +277,9 @@ class Store:
             linha = db.execute('SELECT id FROM users WHERE is_platform=1 AND username=?', (chave,)).fetchone()
             if linha:
                 uid = linha['id']
-                db.execute('UPDATE users SET password=?,active=1,must_change=?,failures=0,locked_until=0 WHERE id=?',
-                           (hashed, int(bool(trocar_senha)), uid))
+                db.execute('UPDATE users SET password=?,active=CASE WHEN ? THEN 1 ELSE active END,must_change=?,'
+                           'failures=0,locked_until=0 WHERE id=?',
+                           (hashed, int(bool(reativar)), int(bool(trocar_senha)), uid))
                 db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
                 self._revogar_refresh_usuario(db, uid)
                 acao = 'admin_plataforma_senha_recuperada'
@@ -289,6 +290,58 @@ class Store:
                 acao = 'admin_plataforma_criado_por_recuperacao'
             self._audit(db, uid, acao, uid, tenant_id=PLATFORM_TENANT_ID)
             return uid
+
+    # -- painel da plataforma -------------------------------------------------
+    def admins_plataforma(self):
+        with self.connect() as db:
+            return [{'id': r['id'], 'username': r['username'], 'nome': r['name'], 'email': r['email'],
+                     'ativo': bool(r['active']), 'trocar_senha': bool(r['must_change'])}
+                    for r in db.execute('SELECT * FROM users WHERE is_platform=1 ORDER BY id')]
+
+    def username_admin_plataforma(self, uid):
+        with self.connect() as db:
+            r = db.execute('SELECT username FROM users WHERE id=? AND is_platform=1', (uid,)).fetchone()
+        if not r:
+            raise ValueError('Administrador da plataforma não encontrado.')
+        return r['username']
+
+    def existe_admin_plataforma(self, username):
+        with self.connect() as db:
+            return bool(db.execute('SELECT 1 FROM users WHERE is_platform=1 AND username=?',
+                                   (username_key(username),)).fetchone())
+
+    def definir_ativo_admin_plataforma(self, uid, ativo, actor_id):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM users WHERE id=? AND is_platform=1', (uid,)).fetchone():
+                raise ValueError('Administrador da plataforma não encontrado.')
+            if not ativo:
+                if uid == actor_id:
+                    raise ValueError('Você não pode desativar a própria conta.')
+                outros = db.execute('SELECT COUNT(*) n FROM users WHERE is_platform=1 AND active=1 AND id<>?',
+                                    (uid,)).fetchone()['n']
+                if not outros:
+                    raise ValueError('Deve restar ao menos um administrador ativo da plataforma.')
+            db.execute('UPDATE users SET active=?,failures=0,locked_until=0 WHERE id=?', (int(bool(ativo)), uid))
+            if not ativo:
+                db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
+                self._revogar_refresh_usuario(db, uid)
+            self._audit(db, actor_id, 'admin_plataforma_ativado' if ativo else 'admin_plataforma_desativado',
+                        uid, tenant_id=PLATFORM_TENANT_ID)
+
+    def redefinir_senha_admin_oficina(self, tenant_id, uid, password, trocar_senha, actor_id):
+        """A plataforma redefine a senha de um administrador de oficina (não vê a senha antiga)."""
+        hashed = password_hash(password)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute("SELECT 1 FROM users WHERE id=? AND tenant_id=? AND role='administrador' "
+                              'AND is_platform=0', (uid, tenant_id)).fetchone():
+                raise ValueError('Administrador da oficina não encontrado.')
+            db.execute('UPDATE users SET password=?,active=1,must_change=?,failures=0,locked_until=0 WHERE id=?',
+                       (hashed, int(bool(trocar_senha)), uid))
+            db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
+            self._revogar_refresh_usuario(db, uid)
+            self._audit(db, actor_id, 'senha_admin_oficina_redefinida_pela_plataforma', uid, tenant_id=tenant_id)
 
     def plataforma_configurada(self):
         with self.connect() as db:
