@@ -18,6 +18,7 @@ data class MainUiState(
     val expired: Boolean = false,
     val role: String = "",
     val permissions: List<String> = emptyList(),
+    val codigoOficina: String = "",
 )
 
 @HiltViewModel
@@ -51,5 +52,6 @@ class MainViewModel @Inject constructor(
         mustChange = session.mustChange(),
         role = session.snapshot()?.user?.role.orEmpty(),
         permissions = session.snapshot()?.user?.permissions.orEmpty(),
+        codigoOficina = session.snapshot()?.user?.tenantSlug.orEmpty(),
     )
 }

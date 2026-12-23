@@ -76,6 +76,7 @@ fun RevixNavHost() {
                 },
                 onLogout = mainViewModel::logout,
                 gestao = gate.role != ROLE_MECANICO,
+                codigoOficina = gate.codigoOficina,
                 onNovaOs = if ("os.write" in gate.permissions) ({ navController.navigate("os_form") }) else null,
                 onFinanceiro = if ("finance.read" in gate.permissions) ({ navController.navigate("finance") }) else null,
                 sino = { SinoAvisos(onClick = { navController.navigate("avisos") }) },

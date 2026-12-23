@@ -47,6 +47,7 @@ fun OrdersScreen(
     onFinanceiro: (() -> Unit)? = null,
     onEstoque: (() -> Unit)? = null,
     sino: @Composable () -> Unit = {},
+    codigoOficina: String = "",
     viewModel: OrdersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -95,6 +96,7 @@ fun OrdersScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Revix", style = MaterialTheme.typography.headlineMedium, color = c.inverseOnSurface)
                             Text("PAINEL OPERACIONAL", style = MaterialTheme.typography.labelMedium, color = c.inversePrimary)
+                            if (codigoOficina.isNotBlank()) Text("Código da oficina: $codigoOficina", style = MaterialTheme.typography.labelMedium, color = Color(0xFFAAB9D0))
                         }
                         sino()
                         IconButton(onClick = viewModel::refresh, enabled = !state.loading) {

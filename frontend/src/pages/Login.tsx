@@ -53,6 +53,7 @@ export default function Login({ state, setState, flags, setFlags, recoveryCode, 
           changeFlags({ slugEdited: true });
           setState({ ...state, tenant: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 31) });
         }} placeholder="ex.: minhaoficina" />
+        {!needsSetup && <small className="muted">O código foi informado no cadastro da oficina. Depois de entrar, ele aparece no menu.</small>}
       </label>}
       {needsSetup && <>
         <label>Nome da oficina<input required value={state.tenantNome} onChange={e => {

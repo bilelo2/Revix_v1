@@ -31,7 +31,8 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
     <aside className={'sidebar ' + (menu ? 'opened' : '')}>
       <div className="brand"><img src={branding?.logo || '/logo.png'} alt="" />
         <span><strong>{branding?.nome || 'Revix'}</strong>
-          <small>{branding?.telefone || 'WORKSHOP MANAGER'}</small></span></div>
+          <small>{branding?.telefone || 'WORKSHOP MANAGER'}</small>
+          {user.tenant_slug && <small className="shop-code">Código: <b>{user.tenant_slug}</b></small>}</span></div>
       <div className="nav-section">MENU PRINCIPAL</div>
       <nav>{nav.map(item => <button key={item.id} className={'nav-link ' + (page === item.id ? 'selected' : '')}
         aria-current={page === item.id ? 'page' : undefined} onClick={() => onNavigate(item.id)}><item.icon size={19} />{item.name}</button>)}</nav>
@@ -45,6 +46,7 @@ export default function Shell({ user, branding, page, menu, children, can, onNav
       <div className="crumb"><span className="crumb-extra">
         {(branding?.nome || 'Revix') !== (user.tenant_nome || 'Plataforma') && <>{branding?.nome || 'Revix'} <ChevronRight size={14} /></>}
         <strong>{user.tenant_nome || 'Plataforma'}</strong> <ChevronRight size={14} /></span>
+        {user.tenant_slug && <span className="shop-pill" title="Código usado no login da oficina">Código: <b>{user.tenant_slug}</b></span>}
         <strong>{nav.find(item => item.id === page)?.name}</strong>
       </div>
       <div className="top-actions"><span className="online"><span /> Sistema conectado</span>
