@@ -60,35 +60,23 @@ fun OrdersScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             Surface(color = c.inverseSurface) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    val cores = ButtonDefaults.textButtonColors(contentColor = c.inverseOnSurface)
-                    onNovaOs?.let {
-                        TextButton(onClick = it, colors = cores) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Nova OS")
+                    // Ícone sobre o texto e largura repartida: com 4 botões (administrador) o "Sair" não sai da tela.
+                    val cor = c.inverseOnSurface
+                    @Composable
+                    fun Item(rotulo: String, icone: androidx.compose.ui.graphics.vector.ImageVector, acao: () -> Unit) {
+                        TextButton(onClick = acao, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(icone, null, tint = cor)
+                                Text(rotulo, color = cor, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
                     }
-                    onEstoque?.let {
-                        TextButton(onClick = it, colors = cores) {
-                            Icon(Icons.Default.Build, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Estoque")
-                        }
-                    }
-                    onFinanceiro?.let {
-                        TextButton(onClick = it, colors = cores) {
-                            Icon(Icons.Default.ShoppingCart, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Financeiro")
-                        }
-                    }
-                    TextButton(onClick = onLogout, colors = cores) {
-                        Icon(Icons.Default.ExitToApp, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Sair")
-                    }
+                    onNovaOs?.let { Item("Nova OS", Icons.Default.Add, it) }
+                    onEstoque?.let { Item("Estoque", Icons.Default.Build, it) }
+                    onFinanceiro?.let { Item("Financeiro", Icons.Default.ShoppingCart, it) }
+                    Item("Sair", Icons.Default.ExitToApp, onLogout)
                 }
             }
         },
