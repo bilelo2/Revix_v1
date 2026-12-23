@@ -227,8 +227,13 @@ def detalhe_oficina(tenant_id):
         us = db.execute('SELECT COUNT(*) n, SUM(active) ativos FROM users WHERE tenant_id=? AND is_platform=0',
                         (tenant_id,)).fetchone()
         ult = db.execute("SELECT MAX(at) at FROM audit WHERE tenant_id=? AND action='login'", (tenant_id,)).fetchone()
-        admins = [dict(id=r['id'], username=r['username'], nome=r['name'], ativo=bool(r['active']))
-                  for r in db.execute("SELECT id,username,name,active FROM users WHERE tenant_id=? "
+        agora = datetime.now(timezone.utc).timestamp()
+        admins = [dict(id=r['id'], username=r['username'], nome=r['name'], ativo=bool(r['active']),
+                       falhas=r['failures'], bloqueado=r['locked_until'] > agora,
+                       troca_pendente=bool(r['must_change']),
+                       recusas=db.execute("SELECT COUNT(*) n FROM audit WHERE target=? AND action='login_recusado'",
+                                          (r['id'],)).fetchone()['n'])
+                  for r in db.execute("SELECT id,username,name,active,failures,locked_until,must_change FROM users WHERE tenant_id=? "
                                       "AND role='administrador' AND is_platform=0 ORDER BY id", (tenant_id,))]
         motivo = db.execute("SELECT valor FROM tenant_config WHERE tenant_id=? AND chave='suspensao_motivo'",
                             (tenant_id,)).fetchone()

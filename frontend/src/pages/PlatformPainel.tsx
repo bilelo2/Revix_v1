@@ -9,7 +9,7 @@ type Assin = { plano_id?: number; plano: string | null; preco?: number; proximo_
   situacao: string; bloquear_atraso?: boolean; dias_tolerancia?: number; observacao?: string };
 type Plano = { id: number; nome: string; preco: number; ativo: boolean };
 type Detalhe = { id: number; slug: string; nome: string; ativo: boolean; criado_em: string; usuarios_total: number; usuarios_ativos: number;
-  ultimo_acesso: string | null; admins: { id: number; username: string; nome: string; ativo: boolean }[]; suspensao_motivo: string;
+  ultimo_acesso: string | null; admins: { id: number; username: string; nome: string; ativo: boolean; falhas: number; bloqueado: boolean; troca_pendente: boolean; recusas: number }[]; suspensao_motivo: string;
   assinatura: Assin; conversas_abertas: number };
 
 const SIT: Record<string, [string, string]> = {
@@ -107,7 +107,7 @@ export function PlatformDetalhe({ id, onClose, notify }: { id: number; onClose: 
 
     <h3>Administradores da oficina</h3>
     <div className="people-list">{d.admins.map(ad => <div className="person" key={ad.id}>
-      <div style={{ flex: 1 }}><strong>{ad.nome}</strong><small> {ad.username}{ad.ativo ? '' : ' · inativo'}</small></div>
+      <div style={{ flex: 1 }}><strong>{ad.nome}</strong><small> {ad.username}{ad.ativo ? '' : ' · inativo'}{ad.bloqueado ? ' · BLOQUEADO por tentativas erradas' : ''}{ad.troca_pendente ? ' · troca de senha pendente' : ''} · {ad.recusas} login(s) recusado(s)</small></div>
       <RedefinirSenha rotulo="Redefinir senha" onSalvar={(senha, trocar) => run(() => post(`/platform/tenants/${id}/admins/${ad.id}/senha`, { senha, trocar_senha: trocar }), 'Senha redefinida.')} />
     </div>)}</div>
   </section>;

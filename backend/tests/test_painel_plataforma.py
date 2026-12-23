@@ -158,3 +158,18 @@ class PainelPlataforma(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DiagnosticoLogin(unittest.TestCase):
+    def test_detalhe_mostra_bloqueio_apos_tentativas_erradas(self):
+        c = cliente(); ph = garantir_base(c); of = criar_oficina(c, ph, 'pnl-blq')
+        for _ in range(5):
+            c.post('/api/auth/login', json={'tenant': of['slug'], 'username': of['usuario'], 'password': 'errada'})
+        a = c.get('/api/platform/tenants/%d/detalhe' % of['id'], headers=ph).json()['admins'][0]
+        self.assertTrue(a['bloqueado'])
+        self.assertEqual(a['recusas'], 5)
+        uid = a['id']
+        c.post('/api/platform/tenants/%d/admins/%d/senha' % (of['id'], uid), headers=ph, json={'senha': 'NovaSenha#1', 'trocar_senha': False})
+        a = c.get('/api/platform/tenants/%d/detalhe' % of['id'], headers=ph).json()['admins'][0]
+        self.assertFalse(a['bloqueado'])
+        self.assertEqual(c.post('/api/auth/login', json={'tenant': of['slug'], 'username': of['usuario'], 'password': 'NovaSenha#1'}).status_code, 200)
