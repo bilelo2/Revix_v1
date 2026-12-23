@@ -266,6 +266,29 @@ class Store:
                         tenant_id=PLATFORM_TENANT_ID)
             return uid
 
+    def recuperar_admin_plataforma(self, username, nome, email, password):
+        """Acesso de emergência: redefine a senha de um admin da plataforma
+        existente (reativando e destrancando) ou cria mais um. Quem chama já
+        provou conhecer o segredo de recuperação da instalação."""
+        hashed = password_hash(password)
+        chave = username_key(username)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            linha = db.execute('SELECT id FROM users WHERE is_platform=1 AND username=?', (chave,)).fetchone()
+            if linha:
+                uid = linha['id']
+                db.execute('UPDATE users SET password=?,active=1,must_change=0,failures=0,locked_until=0 WHERE id=?',
+                           (hashed, uid))
+                db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
+                self._revogar_refresh_usuario(db, uid)
+                acao = 'admin_plataforma_senha_recuperada'
+            else:
+                uid = self._insert_user(db, PLATFORM_TENANT_ID, username, nome, password,
+                                        'administrador', email, is_platform=1, must_change=0)
+                acao = 'admin_plataforma_criado_por_recuperacao'
+            self._audit(db, uid, acao, uid, tenant_id=PLATFORM_TENANT_ID)
+            return uid
+
     def plataforma_configurada(self):
         with self.connect() as db:
             return bool(db.execute('SELECT 1 FROM users WHERE is_platform=1').fetchone())

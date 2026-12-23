@@ -53,3 +53,12 @@
   `BG_PLATFORM_BOOTSTRAP_TOKEN` e chamar `POST /api/platform/bootstrap` com
   `{token, username, nome, email, password}` (somente uma vez). O token vem de
   `Store.platform_login(username, password)`.
+
+## Recuperar o acesso da plataforma (emergência)
+
+Se o usuário ou a senha do admin da plataforma se perderam: defina no servidor
+`BG_PLATFORM_RECOVERY_TOKEN` (segredo aleatório com 24+ caracteres), chame
+`POST /api/platform/recover` com `{token, username, nome, email, password}` e,
+em seguida, **remova a variável**. Se o `username` já for de um admin da
+plataforma, a senha dele é redefinida (conta reativada e sessões encerradas);
+se não, é criado mais um admin da plataforma. Sem a variável, a rota responde 403.

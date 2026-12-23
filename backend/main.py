@@ -346,6 +346,8 @@ class PlatformBootstrap(BaseModel):
     nome:str
     email:str=""
     password:str
+class PlatformRecover(PlatformBootstrap):
+    pass
 class PortalLinkCreate(BaseModel):
     tipo: Literal['VEICULO','OS']
     os_id: int|None = Field(default=None, ge=1)
@@ -1195,6 +1197,21 @@ def platform_update_tenant(tenant_id:int,body:TenantUpdate,u=Depends(platform_us
 
 # Bootstrap one-shot do administrador da plataforma, protegido por segredo de
 # instalação. Não exige token (ainda não existe admin) e só funciona uma vez.
+# Acesso de emergência da plataforma: quem perdeu o usuário ou a senha define
+# BG_PLATFORM_RECOVERY_TOKEN (>= 24 caracteres) no servidor, usa esta rota e
+# depois REMOVE a variável. Sem a variável a rota fica desligada (403).
+@app.post('/api/platform/recover')
+def platform_recover(body:PlatformRecover):
+    segredo = os.getenv('BG_PLATFORM_RECOVERY_TOKEN', '')
+    if len(segredo) < 24 or not hmac.compare_digest(str(body.token), segredo):
+        time.sleep(0.5)  # freia tentativas em série
+        raise HTTPException(status_code=403,detail='Recuperação da plataforma não autorizada.')
+    try:
+        store.recuperar_admin_plataforma(body.username,body.nome,body.email,body.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
+    return {'ok':True}
+
 @app.post('/api/platform/bootstrap')
 def platform_bootstrap(body:PlatformBootstrap):
     segredo = os.getenv('BG_PLATFORM_BOOTSTRAP_TOKEN', '')
