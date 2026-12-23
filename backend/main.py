@@ -347,7 +347,7 @@ class PlatformBootstrap(BaseModel):
     email:str=""
     password:str
 class PlatformRecover(PlatformBootstrap):
-    pass
+    trocar_senha:bool=True  # True: força trocar a senha no primeiro acesso
 class PortalLinkCreate(BaseModel):
     tipo: Literal['VEICULO','OS']
     os_id: int|None = Field(default=None, ge=1)
@@ -1207,7 +1207,8 @@ def platform_recover(body:PlatformRecover):
         time.sleep(0.5)  # freia tentativas em série
         raise HTTPException(status_code=403,detail='Recuperação da plataforma não autorizada.')
     try:
-        store.recuperar_admin_plataforma(body.username,body.nome,body.email,body.password)
+        store.recuperar_admin_plataforma(body.username,body.nome,body.email,body.password,
+                                         trocar_senha=body.trocar_senha)
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
     return {'ok':True}
