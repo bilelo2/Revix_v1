@@ -53,6 +53,21 @@ interface OfficeApi {
     @DELETE("api/finance/entries/{id}")
     suspend fun excluirLancamento(@Path("id") id: Int): ResponseBody
 
+    @GET("api/assinatura")
+    suspend fun assinatura(): Assinatura
+
+    @GET("api/suporte/conversas")
+    suspend fun conversas(): List<Conversa>
+
+    @GET("api/suporte/conversas/{id}")
+    suspend fun conversa(@Path("id") id: Int): Conversa
+
+    @POST("api/suporte/conversas")
+    suspend fun abrirConversa(@Body corpo: NovaConversa): ResponseBody
+
+    @POST("api/suporte/conversas/{id}/mensagens")
+    suspend fun responderConversa(@Path("id") id: Int, @Body corpo: NovaMensagem): ResponseBody
+
     @GET("api/notificacoes")
     suspend fun avisos(): AvisosResposta
 

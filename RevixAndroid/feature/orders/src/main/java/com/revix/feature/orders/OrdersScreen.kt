@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.List
@@ -46,6 +47,8 @@ fun OrdersScreen(
     onNovaOs: (() -> Unit)? = null,
     onFinanceiro: (() -> Unit)? = null,
     onEstoque: (() -> Unit)? = null,
+    onSuporte: (() -> Unit)? = null,
+    faixa: @Composable () -> Unit = {},
     sino: @Composable () -> Unit = {},
     codigoOficina: String = "",
     viewModel: OrdersViewModel = hiltViewModel(),
@@ -77,6 +80,7 @@ fun OrdersScreen(
                     onNovaOs?.let { Item("Nova OS", Icons.Default.Add, it) }
                     onEstoque?.let { Item("Estoque", Icons.Default.Build, it) }
                     onFinanceiro?.let { Item("Financeiro", Icons.Default.ShoppingCart, it) }
+                    onSuporte?.let { Item("Suporte", Icons.Default.Email, it) }
                     Item("Sair", Icons.Default.ExitToApp, onLogout)
                 }
             }
@@ -103,6 +107,7 @@ fun OrdersScreen(
                             Icon(Icons.Default.Refresh, "Atualizar serviços", tint = c.inverseOnSurface)
                         }
                     }
+                    faixa()
                     Text("Ordens de serviço", style = MaterialTheme.typography.headlineSmall, color = c.inverseOnSurface)
                     Text("Acompanhe suas ordens de serviço.", color = Color(0xFFAAB9D0), style = MaterialTheme.typography.bodyMedium)
                     if (state.query.isBlank() && state.status.isBlank()) {

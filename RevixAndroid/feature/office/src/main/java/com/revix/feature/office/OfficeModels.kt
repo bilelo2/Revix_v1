@@ -153,4 +153,28 @@ data class Aviso(
     @SerializedName("criada_em") val criadaEm: String? = null,
     val lida: Boolean = false,
 )
+data class Conversa(
+    val id: Int = 0,
+    val assunto: String = "",
+    val categoria: String = "duvida",
+    val status: String = "aberto",
+    @SerializedName("atualizada_em") val atualizadaEm: String? = null,
+    @SerializedName("nao_lida_oficina") val naoLida: Boolean = false,
+    val mensagens: List<MensagemSuporte> = emptyList(),
+)
+data class MensagemSuporte(
+    val id: Int = 0,
+    @SerializedName("autor_tipo") val autorTipo: String = "",
+    val autor: String = "",
+    val texto: String = "",
+    @SerializedName("criada_em") val criadaEm: String? = null,
+)
+data class NovaConversa(val assunto: String, val categoria: String, val texto: String)
+data class NovaMensagem(val texto: String)
+data class Assinatura(
+    val situacao: String = "",
+    @SerializedName("dias_para_vencer") val diasParaVencer: Int? = null,
+    @SerializedName("bloquear_atraso") val bloquearAtraso: Boolean = false,
+)
+
 data class AvisosResposta(val itens: List<Aviso> = emptyList(), @SerializedName("nao_lidas") val naoLidas: Int = 0)

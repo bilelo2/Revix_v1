@@ -16,6 +16,8 @@ import com.revix.feature.office.ChecklistScreen
 import com.revix.feature.office.AvisosScreen
 import com.revix.feature.office.EstoqueScreen
 import com.revix.feature.office.SinoAvisos
+import com.revix.feature.office.SuporteScreen
+import com.revix.feature.office.FaixaAssinatura
 import com.revix.feature.office.FinanceScreen
 import com.revix.feature.office.OsFormScreen
 import com.revix.feature.office.OsScreen
@@ -80,6 +82,8 @@ fun RevixNavHost() {
                 onNovaOs = if ("os.write" in gate.permissions) ({ navController.navigate("os_form") }) else null,
                 onFinanceiro = if ("finance.read" in gate.permissions) ({ navController.navigate("finance") }) else null,
                 sino = { SinoAvisos(onClick = { navController.navigate("avisos") }) },
+                onSuporte = if (gate.role == "administrador" || gate.role == "gerente") ({ navController.navigate("suporte") }) else null,
+                faixa = { FaixaAssinatura() },
                 onEstoque = if ("estoque.read" in gate.permissions) ({ navController.navigate("estoque") }) else null,
             )
         }
@@ -119,6 +123,9 @@ fun RevixNavHost() {
                     }
                 },
             )
+        }
+        composable("suporte") {
+            SuporteScreen(onBack = navController::popBackStack)
         }
         composable("estoque") {
             EstoqueScreen(onBack = navController::popBackStack)
