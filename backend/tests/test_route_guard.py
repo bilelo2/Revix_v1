@@ -4,7 +4,8 @@ Allowlist documentada (sem tenant de oficina):
   /api/health, /api/setup, /api/auth/login, /api/platform/login,
   /api/auth/recovery/confirm, /api/auth/refresh (Fase 3: credencial é o refresh
   token; serve oficina e plataforma), /v/{token}, /api/platform/bootstrap
-  (one-shot, segredo de instalação), /api/platform/* demais rotas (exige
+  (one-shot, segredo de instalação), /api/platform/recover (emergência,
+  segredo BG_PLATFORM_RECOVERY_TOKEN; desligada sem a variável), /api/platform/* demais rotas (exige
   is_platform), /api/admin/backups (backups globais: plataforma apenas).
 Rotas de conta (/auth/me, /auth/logout, /auth/password) aceitam sessão de
 oficina ou da plataforma; todas as demais rotas precisam de tenant_user().
@@ -26,7 +27,7 @@ import main  # noqa: E402
 PUBLIC = {
     '/api/health', '/api/setup', '/api/auth/login', '/api/platform/login',
     '/api/auth/recovery/confirm', '/api/auth/refresh', '/v/{token}',
-    '/api/platform/bootstrap',
+    '/api/platform/bootstrap', '/api/platform/recover',
 }
 SESSION = {'/api/auth/me', '/api/auth/logout', '/api/auth/password'}
 PLATFORM_ONLY_PREFIXES = ('/api/platform/', '/api/admin/backups')
